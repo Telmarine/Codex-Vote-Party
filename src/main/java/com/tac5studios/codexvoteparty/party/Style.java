@@ -9,7 +9,7 @@ import java.util.Locale;
 /** The party styles. Each has its own switch, style file and reward pool. */
 public enum Style {
     GIFT(Features.Switch.GIFT, false),
-    DROP(Features.Switch.DROP, true),
+    DROP(Features.Switch.DROP, false),
     PINATA(Features.Switch.PINATA, true),
     VAULT(Features.Switch.VAULT, true),
     BUFF(Features.Switch.BUFF, false),

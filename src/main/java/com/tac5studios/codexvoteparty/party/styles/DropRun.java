@@ -2,10 +2,8 @@ package com.tac5studios.codexvoteparty.party.styles;
 
 import com.tac5studios.codexvoteparty.config.Configs;
 import com.tac5studios.codexvoteparty.config.Toml;
-import com.tac5studios.codexvoteparty.data.PartyData;
-import com.tac5studios.codexvoteparty.hooks.Hooks;
+import com.tac5studios.codexvoteparty.compat.V;
 import com.tac5studios.codexvoteparty.party.OwnedItems;
-import com.tac5studios.codexvoteparty.party.PartyManager;
 import com.tac5studios.codexvoteparty.party.PartyUtil;
 import com.tac5studios.codexvoteparty.party.Style;
 import com.tac5studios.codexvoteparty.party.StyleRun;
@@ -29,17 +27,16 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Drop: each player's share rains down around them at the party spot. Only the owner sees and picks up their items.
- * Players who aren't at the spot when the rain ends get the rest of their share straight to inventory (or claim).
+ * Drop: each player's share rains down around them, wherever they are (no party spot, no teleport). Only the owner
+ * sees and picks up their items. Claims don't stop it: the items are only ever for the player they fall around.
+ * Anything that hasn't fallen when the rain ends (a player who logged off, say) goes straight to inventory or claim.
  */
 public final class DropRun implements StyleRun {
 
     private final RandomSource rnd = RandomSource.create();
     private final Map<UUID, Deque<ItemStack>> shares = new HashMap<>();
+    private final Map<UUID, String> names = new HashMap<>();
     private final List<ItemEntity> spawned = new ArrayList<>();
-    private ServerLevel level;
-    private Vec3 center;
-    private boolean spotClaimed;
     private int ticks, duration, interval, despawn, radius, height;
 
     @Override
@@ -47,15 +44,9 @@ public final class DropRun implements StyleRun {
         Toml t = Configs.style(Style.DROP);
         duration = Math.max(1, t.getInt("duration", 20)) * 20;
         despawn = Math.max(5, t.getInt("despawn_seconds", 60)) * 20;
-        radius = Math.max(1, t.getInt("radius", 8));
+        radius = Math.max(1, t.getInt("radius", 4));
         height = Math.max(2, t.getInt("height", 10));
         int perPlayer = Math.max(1, t.getInt("items_per_player", 10));
-        PartyData.Spot spot = PartyManager.spot(Style.DROP);
-        level = PartyUtil.spotLevel(server, spot);
-        if (level != null) {
-            center = PartyUtil.spotPos(spot);
-            spotClaimed = Hooks.isClaimed(level, PartyUtil.spotBlock(spot));
-        }
         int most = 1;
         for (ServerPlayer p : PartyUtil.eligible(server)) {
             Deque<ItemStack> items = new ArrayDeque<>();
@@ -66,6 +57,7 @@ public final class DropRun implements StyleRun {
             }
             if (!other.isEmpty()) Rewards.give(p, other);
             shares.put(p.getUUID(), items);
+            names.put(p.getUUID(), p.getName().getString());
             most = Math.max(most, items.size());
         }
         interval = Math.max(1, duration / most);
@@ -80,24 +72,13 @@ public final class DropRun implements StyleRun {
                 ItemStack next = e.getValue().peek();
                 if (next == null) continue;
                 ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
-                if (p == null || level == null || p.level() != level || p.position().distanceToSqr(center) > (radius + 8.0) * (radius + 8.0)) continue;
-                Vec3 pos = rainSpot(p);
-                if (pos == null) continue;
+                if (p == null || !p.isAlive()) continue;
+                ServerLevel level = V.C.level(p);
                 e.getValue().poll();
-                spawned.add(OwnedItems.spawn(level, pos, next, p.getUUID(), new Vec3(0, -0.1, 0)));
+                spawned.add(OwnedItems.spawn(level, rainSpot(level, p), next, p.getUUID(), new Vec3(0, -0.1, 0)));
             }
         }
-        if (ticks == duration) {
-            // Anyone not at the spot gets what's left of their share directly
-            for (Map.Entry<UUID, Deque<ItemStack>> e : shares.entrySet()) {
-                ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
-                if (p == null) continue;
-                List<Rewards.Result> rest = new ArrayList<>();
-                for (ItemStack s : e.getValue()) rest.add(new Rewards.Result(s, null, 0));
-                e.getValue().clear();
-                if (!rest.isEmpty()) Rewards.give(p, rest);
-            }
-        }
+        if (ticks == duration) giveRest(server);
         if (ticks >= duration + despawn) {
             stop(server);
             return true;
@@ -109,33 +90,32 @@ public final class DropRun implements StyleRun {
         return false;
     }
 
-    private Vec3 rainSpot(ServerPlayer p) {
-        for (int i = 0; i < 6; i++) {
-            double x = p.getX() + (rnd.nextDouble() - 0.5) * 6, z = p.getZ() + (rnd.nextDouble() - 0.5) * 6;
-            if ((x - center.x) * (x - center.x) + (z - center.z) * (z - center.z) > radius * radius) {
-                x = center.x + (rnd.nextDouble() - 0.5) * radius;
-                z = center.z + (rnd.nextDouble() - 0.5) * radius;
-            }
-            BlockPos bp = BlockPos.containing(x, p.getY(), z);
-            if (!Hooks.canSpawnAt(level, bp, spotClaimed)) continue;
-            return new Vec3(x, p.getY() + height, z);
+    /** A spot around the player, up to `height` blocks above them but under any roof, so it works indoors and in caves too. */
+    private Vec3 rainSpot(ServerLevel level, ServerPlayer p) {
+        double x = p.getX() + (rnd.nextDouble() - 0.5) * 2 * radius, z = p.getZ() + (rnd.nextDouble() - 0.5) * 2 * radius;
+        int base = (int) Math.floor(p.getY()) + 1;
+        int top = base;
+        for (int dy = 1; dy <= height; dy++) {
+            BlockPos bp = BlockPos.containing(x, base + dy, z);
+            if (!level.getBlockState(bp).getCollisionShape(level, bp).isEmpty()) break;
+            top = base + dy;
         }
-        return null;
+        return new Vec3(x, top, z);
+    }
+
+    /** Whatever hasn't fallen yet goes straight to the player (or /voteparty claim when they're offline). */
+    private void giveRest(MinecraftServer server) {
+        for (Map.Entry<UUID, Deque<ItemStack>> e : shares.entrySet()) {
+            List<Rewards.Result> rest = new ArrayList<>();
+            for (ItemStack s : e.getValue()) rest.add(new Rewards.Result(s, null, 0));
+            e.getValue().clear();
+            if (!rest.isEmpty()) Rewards.giveOrStore(server, e.getKey(), names.getOrDefault(e.getKey(), e.getKey().toString()), rest);
+        }
     }
 
     @Override
     public void end(MinecraftServer server, boolean rewards) {
-        if (rewards) {
-            // What hadn't rained down yet goes straight to each player
-            for (Map.Entry<UUID, Deque<ItemStack>> e : shares.entrySet()) {
-                ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
-                if (p == null) continue;
-                List<Rewards.Result> rest = new ArrayList<>();
-                for (ItemStack s : e.getValue()) rest.add(new Rewards.Result(s, null, 0));
-                e.getValue().clear();
-                if (!rest.isEmpty()) Rewards.give(p, rest);
-            }
-        }
+        if (rewards) giveRest(server);
         stop(server);
     }
 

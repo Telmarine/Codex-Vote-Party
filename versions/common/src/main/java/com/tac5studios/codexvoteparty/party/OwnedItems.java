@@ -20,6 +20,7 @@ public final class OwnedItems {
     public static final String TAG = "codex_vote_party_loot";
     private static final String OWNER_TAG = "codex_vote_party_owner:";
     private static final Map<Integer, UUID> OWNERS = new ConcurrentHashMap<>();
+    private static final Map<Integer, ItemEntity> LIVE = new ConcurrentHashMap<>();
     /** Forget packets waiting for the next tick: some versions send the spawn packet after the tracking event. */
     private static final java.util.List<Object[]> PENDING = new java.util.ArrayList<>();
 
@@ -33,6 +34,7 @@ public final class OwnedItems {
         e.addTag(TAG);
         e.addTag(OWNER_TAG + owner);
         OWNERS.put(e.getId(), owner);
+        LIVE.put(e.getId(), e);
         level.addFreshEntity(e);
         return e;
     }
@@ -48,6 +50,7 @@ public final class OwnedItems {
 
     /** Sends the forget packet once more a tick later, after the spawn packet has surely gone out. */
     public static void tick() {
+        pickUp();
         if (PENDING.isEmpty()) return;
         for (Object[] p : PENDING) {
             ServerPlayer viewer = (ServerPlayer) p[0];
@@ -56,12 +59,46 @@ public final class OwnedItems {
         PENDING.clear();
     }
 
+    /**
+     * The owner picks their loot up straight into their inventory when they touch it, the same way vanilla does,
+     * but without the pickup event, so a claim mod's item protection never stops party loot.
+     */
+    private static void pickUp() {
+        if (LIVE.isEmpty()) return;
+        net.minecraft.server.MinecraftServer server = com.tac5studios.codexvoteparty.CodexVoteParty.server();
+        if (server == null) return;
+        var it = LIVE.entrySet().iterator();
+        while (it.hasNext()) {
+            ItemEntity e = it.next().getValue();
+            if (!e.isAlive()) {
+                it.remove();
+                continue;
+            }
+            UUID owner = OWNERS.get(e.getId());
+            if (owner == null || e.hasPickUpDelay()) continue;
+            ServerPlayer p = server.getPlayerList().getPlayer(owner);
+            if (p == null || !p.isAlive() || p.isSpectator() || p.level() != e.level()) continue;
+            if (!p.getBoundingBox().inflate(1.0, 0.5, 1.0).intersects(e.getBoundingBox())) continue;
+            ItemStack stack = e.getItem();
+            int before = stack.getCount();
+            p.getInventory().add(stack);
+            int taken = before - stack.getCount();
+            if (taken <= 0) continue;
+            p.take(e, taken);
+            if (stack.isEmpty()) {
+                e.discard();
+                it.remove();
+            } else e.setItem(stack);
+        }
+    }
+
     /** Loot loaded back from disk (chunk reload or restart) gets a new entity id; register it again. */
     public static void onJoin(ItemEntity e) {
         for (String t : e.getTags()) {
             if (!t.startsWith(OWNER_TAG)) continue;
             try {
                 OWNERS.put(e.getId(), UUID.fromString(t.substring(OWNER_TAG.length())));
+                LIVE.put(e.getId(), e);
             } catch (IllegalArgumentException ignored) {
             }
             return;
@@ -70,6 +107,7 @@ public final class OwnedItems {
 
     public static void forget(int entityId) {
         OWNERS.remove(entityId);
+        LIVE.remove(entityId);
     }
 
     public static boolean isOwned(int entityId) {
