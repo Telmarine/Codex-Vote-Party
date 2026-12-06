@@ -52,9 +52,10 @@ public final class RewardDetector {
         if (Features.on(Features.Switch.AUTO_DETECT)) for (Item item : BuiltInRegistries.ITEM) {
             String id = BuiltInRegistries.ITEM.getKey(item).toString();
             String ns = id.substring(0, id.indexOf(':'));
-            if (ns.equals("minecraft") || ns.equals(CodexVoteParty.MOD_ID)) continue;
+            if (ns.equals("minecraft") || ns.equals(CodexVoteParty.MOD_ID) || FOUND.contains(id)) continue;
             String path = id.substring(id.indexOf(':') + 1).toLowerCase(Locale.ROOT);
-            if (!looksLikeReward(path)) continue;
+            // detect_mods lists every item from that mod; otherwise the name has to look like a reward
+            if (!Configs.settings().detectMods.contains(ns) && !looksLikeReward(path)) continue;
             FOUND.add(id);
             byMod.computeIfAbsent(ns, k -> new ArrayList<>()).add(id);
         }
@@ -81,7 +82,9 @@ public final class RewardDetector {
 
     static boolean looksLikeReward(String path) {
         for (String n : NOT) if (path.contains(n)) return false;
-        for (String w : WORDS) {
+        List<String> words = new ArrayList<>(List.of(WORDS));
+        words.addAll(Configs.settings().detectWords);
+        for (String w : words) {
             for (String form : new String[] {w, w + "s"}) {
                 if (path.equals(form) || path.startsWith(form + "_") || path.endsWith("_" + form) || path.contains("_" + form + "_")) {
                     return true;

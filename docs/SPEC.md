@@ -101,6 +101,7 @@ Each style has its own switch, countdown, settings and reward pool.
 - On startup the mod scans installed mods for items that look like rewards (crate keys, coins, currencies, title items).
 - Results are written to `detected.toml` (keys, coins, tokens, vouchers, currency, money, cash, scrolls, tickets, crates, loot boxes, credits).
 - Owners/OPs get a chat message on login listing what was found.
+- `rewards.detect_mods` (mod ids: every item from those mods is listed) and `rewards.detect_words` (extra reward words) extend the scan.
 - The setup menu lists top tier vanilla items first (`rewards.vanilla_items` in `settings.toml`), even with detection switched off.
 - Setup walkthrough: clickable chat steps that open a chest menu for sorting items into pools.
 - Own switch. Can be skipped, and run again later with `/voteparty setup`.

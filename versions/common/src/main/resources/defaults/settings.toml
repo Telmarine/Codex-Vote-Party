@@ -58,6 +58,10 @@ combo_style = "buff"
 rarities = { common = 60, uncommon = 25, rare = 10, epic = 4, legendary = 1 }
 # Cap for extra rolls given by the codex_vote_party.bonus_rolls permission
 max_bonus_rolls = 5
+# Mods whose items all show in the reward setup menu, by mod id, e.g. ["mymod", "othermod"]
+detect_mods = []
+# Extra words that mark a mod item as a reward in the setup menu (added to key, coin, token, voucher, scroll, ticket...), e.g. ["gem", "relic"]
+detect_words = []
 # Vanilla items shown in the reward setup menu (/voteparty setup), before the items found in mods.
 # Any item id works; items this Minecraft version doesn't have are skipped.
 vanilla_items = ["netherite_ingot", "netherite_block", "ancient_debris", "netherite_upgrade_smithing_template", "netherite_sword", "netherite_pickaxe", "netherite_axe", "netherite_shovel", "netherite_hoe", "netherite_helmet", "netherite_chestplate", "netherite_leggings", "netherite_boots", "diamond", "diamond_block", "emerald", "emerald_block", "gold_block", "elytra", "totem_of_undying", "enchanted_golden_apple", "golden_apple", "nether_star", "beacon", "conduit", "heart_of_the_sea", "trident", "mace", "heavy_core", "shulker_box", "experience_bottle", "dragon_head", "wither_skeleton_skull", "echo_shard", "trial_key", "ominous_trial_key", "sniffer_egg", "name_tag"]

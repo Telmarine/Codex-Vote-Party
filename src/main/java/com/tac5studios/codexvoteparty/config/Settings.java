@@ -47,6 +47,8 @@ public final class Settings {
     public int maxBonusRolls;
     /** Vanilla items listed in the reward setup menu. */
     public List<String> vanillaItems;
+    /** Mods whose every item is listed in the reward setup, and extra words that mark an item as a reward. */
+    public List<String> detectMods, detectWords;
 
     public String presentItem, presentName, keyItem, keyName;
 
@@ -119,6 +121,10 @@ public final class Settings {
         rar.put("legendary", 1.0);
         s.rarities = t.getNumberTable("rewards.rarities", rar);
         s.maxBonusRolls = Math.max(0, t.getInt("rewards.max_bonus_rolls", 5));
+        s.detectMods = new ArrayList<>();
+        for (String m : t.getList("rewards.detect_mods", List.of())) if (!m.isBlank()) s.detectMods.add(m.trim().toLowerCase(java.util.Locale.ROOT));
+        s.detectWords = new ArrayList<>();
+        for (String dw : t.getList("rewards.detect_words", List.of())) if (!dw.isBlank()) s.detectWords.add(dw.trim().toLowerCase(java.util.Locale.ROOT));
         s.vanillaItems = new ArrayList<>();
         for (String v : t.getList("rewards.vanilla_items", List.of(VANILLA_DEFAULT))) {
             String id = v.trim();

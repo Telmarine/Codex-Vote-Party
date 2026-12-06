@@ -83,7 +83,7 @@ One file per pool in `config/codex_vote_party/rewards/`:
 
 ### Reward setup
 
-At start the mod looks through every installed mod for items that look like rewards (keys, coins, tokens, vouchers, scrolls, tickets...) and lists them in `detected.toml`. The setup menu also lists top tier vanilla items (netherite, diamonds, elytra, totems, enchanted golden apples, nether stars and more), set by `vanilla_items` in `settings.toml`. Owners get a login message with a button: pick a pool in chat, then click items in the chest menu to add them (they glow once they're in) or take them out.
+At start the mod looks through every installed mod for items that look like rewards (keys, coins, tokens, vouchers, scrolls, tickets...) and lists them in `detected.toml`. To list a mod the scan misses, add its mod id to `detect_mods` in `settings.toml` (every item from that mod shows), or add words to `detect_words` (e.g. `"gem"`). The setup menu also lists top tier vanilla items (netherite, diamonds, elytra, totems, enchanted golden apples, nether stars and more), set by `vanilla_items` in `settings.toml`. Owners get a login message with a button: pick a pool in chat, then click items in the chest menu to add them (they glow once they're in) or take them out.
 
 ## Top voters and streaks
 
