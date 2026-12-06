@@ -83,11 +83,9 @@ public final class DropRun implements StyleRun {
             stop(server);
             return true;
         }
-        if (ticks > duration) {
-            spawned.removeIf(i -> !i.isAlive());
-            if (spawned.isEmpty()) return true;
-        }
-        return false;
+        if (ticks <= duration) return false;
+        spawned.removeIf(i -> !i.isAlive());
+        return spawned.isEmpty();
     }
 
     /** A spot around the player, up to `height` blocks above them but under any roof, so it works indoors and in caves too. */

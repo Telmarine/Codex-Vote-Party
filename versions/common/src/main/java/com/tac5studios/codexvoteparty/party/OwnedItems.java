@@ -63,6 +63,7 @@ public final class OwnedItems {
      * The owner picks their loot up straight into their inventory when they touch it, the same way vanilla does,
      * but without the pickup event, so a claim mod's item protection never stops party loot.
      */
+    @SuppressWarnings("resource")
     private static void pickUp() {
         if (LIVE.isEmpty()) return;
         net.minecraft.server.MinecraftServer server = com.tac5studios.codexvoteparty.CodexVoteParty.server();
