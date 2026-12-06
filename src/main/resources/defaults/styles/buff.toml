@@ -1,0 +1,7 @@
+# Buff: potion effects for everyone online, wherever they are.
+countdown = 10
+# "effect:amplifier:seconds" (amplifier 0 = level I)
+effects = ["minecraft:haste:1:600", "minecraft:speed:0:600", "minecraft:luck:0:600", "minecraft:regeneration:0:120"]
+# all = every effect, random = random_count of them
+mode = "all"
+random_count = 2

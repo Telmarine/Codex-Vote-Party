@@ -1,0 +1,4 @@
+# Gift: every player gets a Present. Right-click it to open a 9-slot window of rewards.
+countdown = 30
+# Rewards rolled into each Present (9 max)
+rolls = 3

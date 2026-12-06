@@ -1,0 +1,5 @@
+# Vote sites shown by /vote. Add one [[site]] block per site.
+
+[[site]]
+name = "Example Vote Site"
+url = "https://example.com/vote"

@@ -1,0 +1,20 @@
+# Boss: a charged creeper with a rainbow glow (a cow on Peaceful). It never explodes and nobody can die in the fight.
+countdown = 90
+# Fewest players online before the Boss is picked on its own (staff can still start it by hand)
+min_players = 3
+health = 1000
+# How tall the boss is, in blocks (0 = normal size)
+height = 8
+# Seconds before it gets away
+time_limit = 300
+# A knockback blast (no damage) every this many seconds
+blast_every = 6
+blast_radius = 6
+blast_strength = 1.5
+# Ticks between glow color changes
+color_every_ticks = 8
+# Rolls everyone who hit it gets, plus up to bonus_rolls more by share of damage
+base_rolls = 1
+bonus_rolls = 5
+# Players this close to the boss spot can't die during the fight
+protect_radius = 32

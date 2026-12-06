@@ -1,0 +1,5 @@
+# Raffle: winners are drawn from every vote since the last raffle. One vote = one entry.
+countdown = 30
+winners = 3
+# Rolls from rewards/raffle.json each winner gets
+rolls = 3

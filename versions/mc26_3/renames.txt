@@ -1,0 +1,3 @@
+# mc26_3 renamed or moved these (regex => replacement).
+\bModConfig\.Type\.COMMON\b => ModConfig.Type.LOCAL
+p\.hurtMarked = true; => p.syncVelocity = true;

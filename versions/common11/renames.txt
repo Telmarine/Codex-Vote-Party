@@ -1,0 +1,6 @@
+# 1.21.11 renamed or moved these. The shared code in versions/common is copied here with
+# each line applied (regex => replacement), then compiled against 1.21.11.
+\bnet\.minecraft\.resources\.ResourceLocation\b => net.minecraft.resources.Identifier
+\bResourceLocation\b => Identifier
+\bnet\.minecraft\.world\.entity\.animal\.horse\.Llama\b => net.minecraft.world.entity.animal.equine.Llama
+\.dimension\(\)\.location\(\) => .dimension().identifier()

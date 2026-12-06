@@ -1,0 +1,4 @@
+# mc26_2 renamed or moved these (regex => replacement).
+\bEntityType\.(LLAMA|CREEPER|COW|TEXT_DISPLAY)\b => net.minecraft.world.entity.EntityTypes.$1
+team\.setColor\(RAINBOW\[i\]\) => team.setColor(java.util.Optional.of(net.minecraft.world.scores.TeamColor.valueOf(RAINBOW[i].name())))
+llama\.setBodyArmorItem\(carpet\) => llama.setItemSlot(net.minecraft.world.entity.EquipmentSlot.BODY, carpet)

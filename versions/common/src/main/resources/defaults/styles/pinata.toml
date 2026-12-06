@@ -1,0 +1,17 @@
+# Pinata: llamas wander the pinata spot. Hit them to knock out loot only you can see.
+countdown = 60
+# The llamas grow with the players at the pinata spot when it starts.
+# One llama for every players_per_llama players (1-5 players = 1 llama, 6-10 = 2 ... 21+ = 5), up to llama_count (5 max).
+# Each wears a different carpet color.
+llama_count = 5
+players_per_llama = 5
+# Health of each llama = health_per_player x players at the spot (hard cap 1000)
+health_per_player = 50
+# Loot drops every time a player deals this much damage to a llama
+drop_every_damage = 50
+# Extra rolls for everyone who hit a llama when it breaks
+burst_rolls = 3
+# Blocks the llamas can wander from the spot
+radius = 12
+# Seconds before the llamas wander off
+time_limit = 300

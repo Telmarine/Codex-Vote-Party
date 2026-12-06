@@ -1,0 +1,97 @@
+# Codex: Vote Party settings. Reload with /voteparty reload (no restart needed).
+# On/off switches for every feature are in features.toml.
+
+[meter]
+# Votes needed for a party
+goal = 50
+# Votes past the goal count toward the next party
+carry_over = true
+# Mini-parties partway up the meter, "votes=style". Only used when milestones is on in features.toml.
+milestones = ["25=buff"]
+# Boss bar look. Colors: pink, blue, red, green, yellow, purple, white
+boss_bar_color = "pink"
+# Styles: progress, notched_6, notched_10, notched_12, notched_20
+boss_bar_style = "notched_10"
+# The meter bar (with the vote count on it) only shows once the party is this many votes away (0 = always show)
+show_within = 10
+
+[party]
+# A running party that lasts longer than this many minutes is ended for safety (0 = no limit)
+max_minutes = 15
+# Break after a party before the next one can start, in seconds
+break_seconds = 60
+# Most parties that can wait at once (0 = no limit). Extra votes stay on the meter until there's room.
+max_queued = 5
+# Countdown in seconds for any style whose style file doesn't set one
+default_countdown = 60
+# The start of the countdown is always announced (chat and on screen). Extra chat reminders at these seconds left, e.g. [30, 10]
+announce_at = []
+# The countdown is shown as a bar at the top of everyone's screen (its own switch in features.toml).
+# Colors: pink, blue, red, green, yellow, purple, white
+countdown_bar_color = "purple"
+# The bar shown while parties are paused (/voteparty pause <reason>)
+hold_bar_color = "yellow"
+
+[teleport]
+# Seconds before /voteparty join teleports you. 0 = right away.
+warmup_seconds = 3
+cancel_on_move = true
+cancel_on_damage = true
+# Send players back to where they were when the party ends
+return_after = true
+
+[pick]
+# How the style is picked: fixed, random, rotation, player_vote
+# Each mode also has its own switch in features.toml.
+mode = "rotation"
+fixed_style = "gift"
+rotation = ["gift", "drop", "pinata", "vault", "buff", "boss", "raffle"]
+# Weights for random
+weights = { gift = 10, drop = 10, pinata = 10, vault = 10, buff = 10, boss = 10, raffle = 10 }
+# How many styles players choose from in player_vote
+vote_choices = 3
+# The second style run alongside when combo is on in features.toml
+combo_style = "buff"
+
+[rewards]
+# Rarity weights used by every reward pool. Add your own tiers here and use them in the pool files.
+rarities = { common = 60, uncommon = 25, rare = 10, epic = 4, legendary = 1 }
+# Cap for extra rolls given by the codex_vote_party.bonus_rolls permission
+max_bonus_rolls = 5
+# Vanilla items shown in the reward setup menu (/voteparty setup), before the items found in mods.
+# Any item id works; items this Minecraft version doesn't have are skipped.
+vanilla_items = ["netherite_ingot", "netherite_block", "ancient_debris", "netherite_upgrade_smithing_template", "netherite_sword", "netherite_pickaxe", "netherite_axe", "netherite_shovel", "netherite_hoe", "netherite_helmet", "netherite_chestplate", "netherite_leggings", "netherite_boots", "diamond", "diamond_block", "emerald", "emerald_block", "gold_block", "elytra", "totem_of_undying", "enchanted_golden_apple", "golden_apple", "nether_star", "beacon", "conduit", "heart_of_the_sea", "trident", "mace", "heavy_core", "shulker_box", "experience_bottle", "dragon_head", "wither_skeleton_skull", "echo_shard", "trial_key", "ominous_trial_key", "sniffer_egg", "name_tag"]
+
+[present]
+# The item a Present is made from. A shulker box keeps the rewards inside it.
+item = "minecraft:red_shulker_box"
+name = "&d&lPresent"
+
+[party_key]
+# The item a Party Key is made from. Party Keys never open normal Vaults.
+item = "minecraft:trial_key"
+name = "&6&lParty Key"
+
+[streaks]
+# Days a player can miss without losing their streak
+grace_days = 1
+# A streak reward (rewards/streak.json) every this many days
+reward_every = 7
+
+[top_voters]
+# Lines on the top voters hologram
+size = 10
+# How many top spots get a monthly prize (rewards/top_1.json, top_2.json, ...)
+prize_spots = 3
+header = "&6&lTop Voters &7- &e{month}"
+
+[fireworks]
+# Codex: Fireworks show to start when a party begins. Empty = none.
+show = ""
+
+[listener]
+# Built-in vote listener (builtin_listener in features.toml). Keys and token are written to the listener/ folder.
+host = "0.0.0.0"
+port = 8192
+# Leave empty to use the generated token in listener/token.txt
+token = ""

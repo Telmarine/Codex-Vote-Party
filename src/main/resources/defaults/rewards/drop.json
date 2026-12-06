@@ -1,0 +1,54 @@
+{
+  "_comment": [
+    "One file per pool. rolls = how many times the pool is rolled per player.",
+    "type: item | command | coins | title. A rarity is picked first (weights in settings.toml), then an entry in it.",
+    "item takes full give-command syntax, e.g. minecraft:diamond_sword[enchantments={levels:{sharpness:5}},custom_name='\"Party Blade\"']",
+    "command runs from the console; {player} and {uuid} are filled in. coins = amount (Elements: Vault). title = Codex: Title Scrolls title id.",
+    "chance (0-1) and weight are optional."
+  ],
+  "rolls": 10,
+  "entries": [
+    {
+      "type": "item",
+      "item": "minecraft:iron_nugget",
+      "min": 4,
+      "max": 8,
+      "rarity": "common"
+    },
+    {
+      "type": "item",
+      "item": "minecraft:gold_nugget",
+      "min": 4,
+      "max": 8,
+      "rarity": "common"
+    },
+    {
+      "type": "item",
+      "item": "minecraft:cookie",
+      "min": 2,
+      "max": 6,
+      "rarity": "common"
+    },
+    {
+      "type": "item",
+      "item": "minecraft:emerald",
+      "min": 1,
+      "max": 2,
+      "rarity": "uncommon"
+    },
+    {
+      "type": "item",
+      "item": "minecraft:diamond",
+      "min": 1,
+      "max": 1,
+      "rarity": "rare"
+    },
+    {
+      "type": "item",
+      "item": "minecraft:experience_bottle",
+      "min": 2,
+      "max": 4,
+      "rarity": "uncommon"
+    }
+  ]
+}

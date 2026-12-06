@@ -1,0 +1,11 @@
+# Drop: each player's items rain down around them at the drop spot. Only they can see and pick them up.
+countdown = 60
+# Seconds the rain lasts
+duration = 20
+items_per_player = 10
+# Blocks around the spot items can land in
+radius = 8
+# Blocks above the player items fall from
+height = 10
+# Seconds until leftover items on the ground disappear
+despawn_seconds = 60

@@ -1,0 +1,12 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.neoforged.net/releases' }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'codex_vote_party'
+
+// Builds the jars for Minecraft 1.21.3 and up (see versions/)
+includeBuild 'versions'

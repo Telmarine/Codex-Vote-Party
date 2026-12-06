@@ -1,0 +1,26 @@
+{
+  "_comment": [
+    "One file per pool. rolls = how many times the pool is rolled per player.",
+    "type: item | command | coins | title. A rarity is picked first (weights in settings.toml), then an entry in it.",
+    "item takes the same syntax as /give on your Minecraft version: an item id, plus components in [brackets] if you want them.",
+    "command runs from the console; {player} and {uuid} are filled in. coins = amount (Elements: Vault). title = Codex: Title Scrolls title id.",
+    "chance (0-1) and weight are optional."
+  ],
+  "rolls": 3,
+  "entries": [
+    {
+      "type": "item",
+      "item": "minecraft:netherite_ingot",
+      "min": 1,
+      "max": 1,
+      "rarity": "common"
+    },
+    {
+      "type": "item",
+      "item": "minecraft:diamond_block",
+      "min": 1,
+      "max": 1,
+      "rarity": "common"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+# 26.1 renamed or moved these. Applied after ../common11/renames.txt (regex => replacement).
+# The first line points the version check at the 26.x calls (versions/v26).
+"v11\.Compat11" => "v26.Compat26"
+\bnet\.minecraft\.world\.inventory\.ClickType\b => net.minecraft.world.inventory.ContainerInput
+\bClickType\b => ContainerInput
+\.getTags\(\) => .entityTags()
+\bBlockEvent\.BreakEvent\b => net.neoforged.neoforge.event.level.block.BreakBlockEvent
+e\.getNewDamage\(\) => e.getInflictedDamage()
+new ServerBossEvent\( => new ServerBossEvent(java.util.UUID.randomUUID(), 
+new ChunkPos\(pos\) => ChunkPos.containing(pos)
