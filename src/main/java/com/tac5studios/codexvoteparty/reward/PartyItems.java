@@ -59,6 +59,28 @@ public final class PartyItems {
         return stack;
     }
 
+    /** Strike reward: given for every hit on a Piñata llama or the Boss. Marked so it can be told apart. */
+    public static final String STRIKE = "codex_vote_party_strike";
+
+    public static ItemStack strike() {
+        Item item = V.C.item(Configs.settings().strikeItem);
+        ItemStack stack = new ItemStack(item == null || item == Items.AIR ? Items.AMETHYST_SHARD : item, Configs.settings().strikeAmount);
+        V.C.setFlag(stack, STRIKE);
+        V.C.setName(stack, Msg.plain(Configs.settings().strikeName));
+        return stack;
+    }
+
+    /** Puts a strike reward in the player's inventory, or at their feet when it's full. */
+    @SuppressWarnings("resource")
+    public static void giveStrike(net.minecraft.server.level.ServerPlayer p) {
+        ItemStack s = strike();
+        if (!p.getInventory().add(s) && !s.isEmpty()) {
+            net.minecraft.world.entity.item.ItemEntity drop = new net.minecraft.world.entity.item.ItemEntity(V.C.level(p), p.getX(), p.getY(), p.getZ(), s);
+            drop.setNoPickUpDelay();
+            V.C.level(p).addFreshEntity(drop);
+        }
+    }
+
     public static boolean isKey(ItemStack stack) {
         return !stack.isEmpty() && V.C.flag(stack, KEY);
     }

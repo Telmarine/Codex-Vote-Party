@@ -34,7 +34,7 @@ public final class Settings {
     public int breakSeconds;
     /** Most parties that can wait at once (0 = no limit). */
     public int maxQueued;
-    public boolean cancelOnMove, cancelOnDamage, returnAfter;
+    public boolean cancelOnMove, cancelOnDamage;
 
     public String pickMode;
     public Style fixedStyle;
@@ -51,6 +51,9 @@ public final class Settings {
     public List<String> detectMods, detectWords;
 
     public String presentItem, presentName, keyItem, keyName;
+    /** The item handed out for every hit on a Piñata llama or the Boss (strike_reward switches in features.toml). */
+    public String strikeItem, strikeName;
+    public int strikeAmount;
 
     public int streakGraceDays, streakRewardEvery;
     public int topSize, prizeSpots;
@@ -100,7 +103,6 @@ public final class Settings {
         s.warmupSeconds = Math.max(0, t.getInt("teleport.warmup_seconds", 3));
         s.cancelOnMove = t.getBool("teleport.cancel_on_move", true);
         s.cancelOnDamage = t.getBool("teleport.cancel_on_damage", true);
-        s.returnAfter = t.getBool("teleport.return_after", true);
 
         s.pickMode = t.getString("pick.mode", "rotation").toLowerCase();
         s.fixedStyle = orDefault(Style.byId(t.getString("pick.fixed_style", "gift")), Style.GIFT);
@@ -135,6 +137,9 @@ public final class Settings {
         s.presentName = t.getString("present.name", "&d&lPresent");
         s.keyItem = t.getString("party_key.item", "minecraft:trial_key");
         s.keyName = t.getString("party_key.name", "&6&lParty Key");
+        s.strikeItem = t.getString("strike_reward.item", "minecraft:amethyst_shard");
+        s.strikeName = t.getString("strike_reward.name", "&d&lCrystal Shard");
+        s.strikeAmount = Math.max(1, t.getInt("strike_reward.amount", 1));
 
         s.streakGraceDays = Math.max(0, t.getInt("streaks.grace_days", 1));
         s.streakRewardEvery = Math.max(1, t.getInt("streaks.reward_every", 7));

@@ -18,7 +18,6 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.animal.horse.Llama;
-import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -34,6 +33,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
 
 import java.util.List;
 
@@ -59,6 +59,8 @@ public final class PartyEvents {
         } else if (en.getTags().contains(BossRun.TAG)) {
             BossRun run = BossRun.active();
             if (run == null || !run.adopt(en)) e.setCanceled(true);
+        } else if (VaultFx.orphan(en)) {
+            e.setCanceled(true);
         } else if (en instanceof ItemEntity item && en.getTags().contains(OwnedItems.TAG)) {
             OwnedItems.onJoin(item);
         }
@@ -82,7 +84,17 @@ public final class PartyEvents {
         }
         if (target instanceof ServerPlayer p) {
             PartyManager.onPlayerHurt(p);
-            if (attacker != null && attacker.getTags().contains(BossRun.TAG)) {
+            // The boss's own hits do nothing; its fireballs do normal damage
+            Entity direct = e.getSource().getDirectEntity();
+            BossRun fight = BossRun.active();
+            if (fight != null && direct != null && direct.getTags().contains(BossRun.FIREBALL_TAG)
+                    && e.getAmount() >= p.getHealth() && fight.knockOut(p)) {
+                // A fireball that would take the last heart knocks the player out instead
+                e.setCanceled(true);
+                return;
+            }
+            if (attacker != null && attacker.getTags().contains(BossRun.TAG)
+                    && (direct == null || !direct.getTags().contains(BossRun.FIREBALL_TAG))) {
                 e.setCanceled(true);
                 return;
             }
@@ -100,14 +112,28 @@ public final class PartyEvents {
         float dealt = e.getNewDamage();
         if (e.getEntity() instanceof Llama l && l.getTags().contains(PinataRun.TAG)) {
             PinataRun run = PinataRun.active();
-            if (run != null) run.onHit(l, p, dealt);
+            if (run != null) {
+                run.onHit(l, p, dealt);
+                if (dealt > 0 && Features.on(Features.Switch.PINATA_STRIKE)) PartyItems.giveStrike(p);
+            }
         } else if (e.getEntity().getTags().contains(BossRun.TAG)) {
             BossRun run = BossRun.active();
-            if (run != null && run.isBoss(e.getEntity())) run.onHit(p, dealt);
+            if (run != null && run.isBoss(e.getEntity())) {
+                run.onHit(p, dealt);
+                if (dealt > 0 && Features.on(Features.Switch.BOSS_STRIKE)) PartyItems.giveStrike(p);
+            }
         }
     }
 
+    /** The boss's fireballs never break blocks or start fires. */
     @SubscribeEvent
+    public static void onExplosion(ExplosionEvent.Detonate e) {
+        Entity src = e.getExplosion().getDirectSourceEntity();
+        if (src != null && src.getTags().contains(BossRun.FIREBALL_TAG)) e.getAffectedBlocks().clear();
+    }
+
+    @SubscribeEvent
+    @SuppressWarnings("resource")
     public static void onDeath(LivingDeathEvent e) {
         if (e.getEntity() instanceof Llama l && l.getTags().contains(PinataRun.TAG)) {
             PinataRun run = PinataRun.active();
@@ -174,16 +200,21 @@ public final class PartyEvents {
                 Msg.send(p, "vault_need_key");
                 return;
             }
+            PartyData.Spot vs = PartyManager.spot(Style.VAULT);
+            if (vs != null) VaultFx.hologram(com.tac5studios.codexvoteparty.compat.V.C.level(p), vs);
+            // One key at a time: the next one works once this reward has landed
+            if (VaultFx.spinning(p)) return;
             List<Rewards.Result> r = Rewards.roll(com.tac5studios.codexvoteparty.CodexVoteParty.server(), "vault", 1);
             if (r.isEmpty()) {
                 Msg.send(p, "vault_empty");
                 return;
             }
             held.shrink(1);
-            Rewards.give(p, r);
+            if (!VaultFx.open(p, com.tac5studios.codexvoteparty.compat.V.C.level(p), e.getPos(), r)) Rewards.give(p, r);
         }
     }
 
+    @SuppressWarnings("resource")
     private static boolean isPartyVault(ServerPlayer p, BlockPos pos) {
         if (!Features.on(Features.Switch.VAULT)) return false;
         PartyData.Spot spot = PartyManager.spot(Style.VAULT);

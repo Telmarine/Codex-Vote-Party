@@ -1,12 +1,32 @@
 # Pinata: llamas wander the pinata spot. Hit them to knock out loot only you can see.
 countdown = 60
+# return_after: send players who used Join back to where they were when the party ends (or is stopped).
+# false = they stay and leave on their own, so they can pick up any loot first.
+return_after = false
+
+# ---------- Llama size, speed, knockback and health ----------
+# Change a number, save, then run /voteparty reload. The next Piñata uses the new values.
+
+# size: how big each llama is. 1 = normal llama, 2 = twice as big, 0.5 = half size (0.1 to 16)
+size = 2
+# speed: how fast the llamas walk. 1 = normal, 1.25 = 25% faster, 0.5 = half speed (0.1 to 5)
+speed = 1.25
+# knockback: how far a llama is pushed when hit. 1 = normal, 0.5 = half as far, 0 = doesn't move (0 to 1)
+knockback = 1
+# health_per_player: each llama's health for every player at the spot (2 health = 1 heart).
+# With 50 and 3 players there, each llama has 150 health. Never more than 1000.
+health_per_player = 50
+
+# ---------- Everything else ----------
 # The llamas grow with the players at the pinata spot when it starts.
 # One llama for every players_per_llama players (1-5 players = 1 llama, 6-10 = 2 ... 21+ = 5), up to llama_count (5 max).
 # Each wears a different carpet color.
 llama_count = 5
 players_per_llama = 5
-# Health of each llama = health_per_player x players at the spot (hard cap 1000)
-health_per_player = 50
+# Rainbow glow and colored sparkles, like the Boss
+rainbow_glow = true
+# Ticks between glow color changes
+color_every_ticks = 8
 # Loot drops every time a player deals this much damage to a llama
 drop_every_damage = 50
 # Extra rolls for everyone who hit a llama when it breaks

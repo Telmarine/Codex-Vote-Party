@@ -10,7 +10,7 @@ Every party goes through the same steps:
 2. **Waiting** - only when nobody is online. A party runs with as few as one player on.
 3. **Countdown** - the countdown from the style file runs. Players can join (teleport to the spot) or vote for the style if the pick mode is `player_vote`.
 4. **Running** - the style is happening (llamas out, boss fighting, items raining).
-5. **Done** - players at the spot are sent back, the history gets a line, and the break starts.
+5. **Done** - the history gets a line and the break starts. Players stay where they are, unless the style's `return_after` is on (then players who used Join are sent back).
 
 Rules that apply to the queue:
 
@@ -39,7 +39,7 @@ All staff commands default to OP level 2 (cleanup is OP 3). Every one has its ow
 Starts a party now, without touching the meter.
 
 - **No option:** shows clickable choices in chat, covering every style that can run right now, plus Auto, Random and Players vote. From the console it uses Auto.
-- **A style name:** starts that style. Drop, Piñata, Vault and Boss need a party spot first (`/voteparty setspot <style>`). Without one, the start is refused.
+- **A style name:** starts that style. Piñata, Vault and Boss need a party spot first (`/voteparty setspot <style>`). Without one, the start is refused.
 - **`auto`:** picks the style the normal way, using `mode` in `settings.toml`.
 - **`random`:** picks any style that can run.
 - **`vote`:** players vote for the style during the countdown, whatever `mode` is set to.
@@ -50,7 +50,7 @@ It's refused while another party is counting down or running.
 
 A reason is required. It's everything typed after the option, shown on everyone's screen and in the stop message, and kept in the history. For example `/voteparty stop norewards Started by mistake`. Leave the option out to use `rewards`: `/voteparty stop Boss got stuck in a wall`.
 
-Ends whatever is waiting, counting down or running right now, for good. Players at a party spot (including anyone who joined during the countdown) are sent back to where they came from. Party mobs are removed, the break starts, and the stop is written to the history. To hold a party and run it again later, use `/voteparty pause` instead.
+Ends whatever is waiting, counting down or running right now, for good. With the style's `return_after` on, players who used Join are sent back to where they came from. Party mobs are removed, the break starts, and the stop is written to the history. To hold a party and run it again later, use `/voteparty pause` instead.
 
 | Option | When to use it | During a countdown | During Drop | During Piñata | During Boss |
 | --- | --- | --- | --- | --- | --- |
@@ -69,7 +69,7 @@ Sets the time left on the countdown. `0` starts the party on the next tick. It o
 
 Puts vote parties on hold, for example `/voteparty pause Server restart in 5 minutes`. A reason is required.
 
-- **A party in progress:** if one is waiting, counting down or running, it's stopped with no further rewards and goes back to the front of the queue to run again after the resume. Players at the spot are sent back.
+- **A party in progress:** if one is waiting, counting down or running, it's stopped with no further rewards and goes back to the front of the queue to run again after the resume. With the style's `return_after` on, players at the spot are sent back.
 - **What everyone sees:** an on-screen "Vote Party On Hold" title with the reason, a chat line, and a bar at the top of the screen, "Vote Party: 50/50 (On Hold) (<reason>)". The bar shows the full count while a party is held, or the current meter otherwise, and stays until `/voteparty resume`.
 - **While paused:** votes keep counting and the meter keeps filling. Full meters still queue parties (up to `max_queued`), but none of them start.
 - **Starting one anyway:** `/voteparty start` still works while paused.
@@ -91,7 +91,7 @@ The emergency button, for when something is stuck (a llama that won't leave, a b
 
 - **The party:** ends whatever is running, with no rewards.
 - **Party mobs:** removes every Piñata llama and boss in every loaded world. Any in unloaded chunks are removed when those chunks load.
-- **Leftovers:** clears the boss glow teams and sends every player at a party spot back.
+- **Leftovers:** clears the boss glow teams and sends back any player still waiting to go back from a party with `return_after` on.
 
 ### `/voteparty history [player]`
 
@@ -102,10 +102,36 @@ The history lists every party start (with how it was picked and how many players
 
 The full file is `world/data/codex_vote_party/history.log`, and it rolls over to `history.log.1` at 5 MB.
 
+### `/voteparty setspot knockout`
+
+Sets the knockout spot for the Boss. A fireball that would take a player's last heart sends them here with half a heart instead. They keep every reward they already got (strike rewards included) but are out of the boss loot when it's beaten. While the Boss runs, the spot is a restoration area: players within `restore_radius` blocks get Regeneration at `restore_level` (both in `styles/boss.toml`). Put it somewhere players can watch the fight from, or head home from. With no knockout spot set, knocked out players go back where they came from. `knockout = false` in `styles/boss.toml` turns knockouts off (players stay in at half a heart).
+
 ### `/voteparty removespot <style>` and `/voteparty removehologram <top|meter>`
 
-- **`removespot`:** deletes a party spot. For Vault, it also removes the Vault block. Until a new spot is set, that style is never picked.
+- **`removespot`:** deletes a party spot. For Vault, it also removes the Vault block and its hologram. Until a new spot is set, that style is never picked.
 - **`removehologram`:** deletes the top voters or meter hologram.
+
+## The party Vault
+
+- **Hologram:** "Party Vault" floats over the Vault. Change it with `hologram` in `styles/vault.toml`: one line of text per entry, each in its own quotes, e.g. `hologram = ["&6&lParty Vault", "&7Right-click with a {key}"]` (`{key}` is the Party Key name). `hologram = []` turns it off. Run `/voteparty reload` to update it.
+- **Heights:** `hologram_height` and `item_height` in `styles/vault.toml` set how high the hologram text and the spinning item sit, in blocks above the bottom of the Vault block (defaults 2.5 and 1.75).
+- **Opening:** each Party Key opens the Vault once. Items cycle above it, slow down and land on the reward, then it goes to the player. `animation = false` in `styles/vault.toml` gives the reward straight away instead.
+- **One at a time:** while a player's Vault is spinning, more clicks don't use another key.
+- **Nothing is lost:** a reward still spinning when the server stops is handed out, and a player who logs off mid-spin gets it in `/voteparty claim`.
+
+## Adding your own items
+
+- **Items you made:** hold it and run `/voteparty additem <pool> [rarity]`. An exact copy goes into `rewards/<pool>.json` (name, lore, enchantments, model, custom data, modded components), in the amount you're holding.
+- **Datapack items:** add a `loot` entry pointing at the pack's loot table, e.g. `{ "type": "loot", "table": "mypack:items/fire_sword", "rarity": "epic" }`. Whatever the table gives becomes the reward, with the pack's own randomness. Holding one of the pack's items and using `additem` works too, for one fixed copy.
+- **Anything else:** a `command` entry runs any command, e.g. a pack's give function (`execute as {player} run function mypack:give/fire_sword`). Command rewards skip the full-inventory claim and the Vault spin, so items are better as `additem` or `loot`.
+
+## Strike rewards
+
+Every hit on a Piñata llama or the Boss gives the player a strike reward straight to their inventory. The item is up to you:
+
+- **Item, name and amount:** `[strike_reward]` in `settings.toml`. `item` takes any item id (vanilla or from a mod), `name` is the name shown on it, and `amount` is how many per hit. The default is an amethyst shard named Crystal Shard.
+- **On or off:** `pinata_strike_reward` and `boss_strike_reward` in `features.toml` (restart needed).
+- **Telling them apart:** strike rewards are marked by the mod, so they don't stack with plain items of the same kind. That makes them usable as their own currency.
 
 ## What everyone sees
 
@@ -122,9 +148,10 @@ Every message is in `messages.toml` (reload with `/voteparty reload`). Messages 
 
 ## Safety nets that run on their own
 
+- **Config mistakes:** a line with a mistake in it (a missing quote, say) is skipped and the console names the file and line number. Everything else in that file still loads.
 - **Time cap:** a running party that lasts longer than `max_minutes` (default 15) is ended with rewards, and the console says so.
 - **Errors:** if one style errors, it's cleaned up and ended, and any other style in the same party (combo) keeps going.
 - **Leftover mobs:** party llamas and bosses left behind by a crash are removed as soon as they load.
-- **Players who log out at a party:** they're sent back where they came from the next time they log in.
+- **Players who log out at a party:** with the style's `return_after` on, they're sent back where they came from the next time they log in.
 - **Unknown vote names:** votes from names that aren't players on the server are disqualified and logged.
 - **Missing spots:** a style missing its party spot is never picked, and online staff get a chat message saying which spot is missing.

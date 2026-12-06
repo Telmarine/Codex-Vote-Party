@@ -103,7 +103,6 @@ public final class PartyManager {
         updateBar(server);
     }
 
-    /** Staff /voteparty start [style]. */
     /** Staff start: a party of the given style, or picked by "auto", "random" or "vote". The meter isn't touched. */
     public static boolean forceStart(Style s, String how) {
         if (state != State.IDLE) return false;
@@ -115,6 +114,7 @@ public final class PartyManager {
      * True when the style can run on its own pick: it's on, has a party spot if it needs one, and enough players are
      * online for it (min_players in its style file, e.g. the Boss needs a few players).
      */
+    @SuppressWarnings("resource")
     public static boolean ready(Style s) {
         if (!readyForStaff(s)) return false;
         MinecraftServer server = CodexVoteParty.server();
@@ -305,7 +305,7 @@ public final class PartyManager {
                 List<Style> pool = new ArrayList<>(enabled);
                 Collections.shuffle(pool, new java.util.Random(RANDOM.nextLong()));
                 choices = new ArrayList<>(pool.subList(0, Math.min(s.voteChoices, pool.size())));
-                return choices.get(0);
+                return choices.getFirst();
             }
             default -> {
                 return weighted(enabled);
@@ -322,7 +322,7 @@ public final class PartyManager {
             x -= Math.max(0, Configs.settings().weights.getOrDefault(st, 10.0));
             if (x <= 0) return st;
         }
-        return list.get(list.size() - 1);
+        return list.getLast();
     }
 
     /** /voteparty pick <style> during a player-vote countdown. */
@@ -782,7 +782,8 @@ public final class PartyManager {
             return;
         }
         Map<String, PartyData.Spot> returns = PartyData.get().returns;
-        if (Configs.settings().returnAfter && !returns.containsKey(p.getUUID().toString())) {
+        // Always noted (a knocked out Boss fighter may need it); only used at the end when the style's return_after is on
+        if (!returns.containsKey(p.getUUID().toString())) {
             returns.put(p.getUUID().toString(), new PartyData.Spot(V.C.dimensionId(V.C.level(p)), p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
             PartyData.dirty();
         }
@@ -793,6 +794,15 @@ public final class PartyManager {
 
     /** Sends online players back. Players who logged out at the party go back when they next log in. */
     private static void sendHome(MinecraftServer server) {
+        // With no party running, any spots left are from players who logged out of a party that sends them back
+        boolean back = style == null && combo == null || returnsAfter(style) || returnsAfter(combo);
+        if (!back) {
+            // return_after is off: players stay where they are
+            PartyData.get().returns.clear();
+            PartyData.dirty();
+            warmups.clear();
+            return;
+        }
         var it = PartyData.get().returns.entrySet().iterator();
         while (it.hasNext()) {
             var e = it.next();
@@ -809,6 +819,19 @@ public final class PartyManager {
         }
         PartyData.dirty();
         warmups.clear();
+    }
+
+    /** The style's own return_after setting (only styles with a party spot have one). */
+    private static boolean returnsAfter(Style s) {
+        return s != null && s.needsSpot && Configs.style(s).getBool("return_after", false);
+    }
+
+    /** Sends one player back where they came from now (a knocked out player with no knockout spot set). */
+    public static void sendHome(ServerPlayer p) {
+        PartyData.Spot s = PartyData.get().returns.remove(p.getUUID().toString());
+        if (s == null) return;
+        PartyData.dirty();
+        goHome(CodexVoteParty.server(), p, s);
     }
 
     private static void goHome(MinecraftServer server, ServerPlayer p, PartyData.Spot s) {

@@ -22,6 +22,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.SwellGoal;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.LargeFireball;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.monster.Creeper;
@@ -31,6 +32,7 @@ import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -41,6 +43,8 @@ import java.util.UUID;
 public final class BossRun implements StyleRun {
 
     public static final String TAG = "codex_vote_party_boss";
+    /** Tag on the boss's fireballs: they hurt players but never break blocks. */
+    public static final String FIREBALL_TAG = "codex_vote_party_fireball";
     private static final ChatFormatting[] RAINBOW = {ChatFormatting.RED, ChatFormatting.GOLD, ChatFormatting.YELLOW,
             ChatFormatting.GREEN, ChatFormatting.AQUA, ChatFormatting.BLUE, ChatFormatting.LIGHT_PURPLE, ChatFormatting.DARK_PURPLE};
     private static final int[] SPARKLES = {0xFF3B3B, 0xFF9F1C, 0xFFE33B, 0x4CFF5A, 0x3BE7FF, 0x3B6BFF, 0xC73BFF, 0xFF5FD2, 0xFFFFFF};
@@ -50,10 +54,17 @@ public final class BossRun implements StyleRun {
     private final RandomSource rnd = RandomSource.create();
     private final Map<UUID, Float> damage = new HashMap<>();
     private Mob boss;
-    private boolean cow;
     private ServerLevel level;
     private Vec3 home;
     private int ticks, timeLimit, blastEvery, colorEvery, colorIndex, baseRolls, bonusRolls, protectRadius;
+    private int fireballEvery, fireballTargets, fireballPower;
+    /** Knockout: a lethal fireball sends the player to the knockout spot, out of the boss loot. */
+    private boolean knockout;
+    private int restoreRadius, restoreLevel;
+    private final java.util.Set<UUID> knockedOut = new java.util.HashSet<>();
+    public static final String KNOCKOUT_SPOT = "knockout";
+    private final java.util.List<LargeFireball> fireballs = new java.util.ArrayList<>();
+    private int thrown;
     private double blastRadius, blastStrength;
     private boolean ended;
 
@@ -73,12 +84,18 @@ public final class BossRun implements StyleRun {
         baseRolls = Math.max(0, t.getInt("base_rolls", 1));
         bonusRolls = Math.max(0, t.getInt("bonus_rolls", 5));
         protectRadius = Math.max(8, t.getInt("protect_radius", 32));
+        fireballEvery = Math.max(0, t.getInt("fireball_every", 3)) * 20;
+        fireballTargets = Math.max(1, t.getInt("fireball_targets", 5));
+        fireballPower = Math.max(0, Math.min(4, t.getInt("fireball_power", 1)));
+        knockout = t.getBool("knockout", true);
+        restoreRadius = Math.max(1, t.getInt("restore_radius", 8));
+        restoreLevel = Math.max(1, Math.min(10, t.getInt("restore_level", 5)));
         PartyData.Spot spot = PartyManager.spot(Style.BOSS);
         level = PartyUtil.spotLevel(server, spot);
         if (level == null) return;
         home = PartyUtil.spotPos(spot);
         // Peaceful removes every hostile mob, so the boss is a cow there
-        cow = level.getDifficulty() == Difficulty.PEACEFUL;
+        boolean cow = level.getDifficulty() == Difficulty.PEACEFUL;
         if (cow) {
             boss = V.C.create(EntityType.COW, level);
         } else {
@@ -86,14 +103,20 @@ public final class BossRun implements StyleRun {
         }
         if (boss == null) return;
         boss.moveTo(spot.x, spot.y, spot.z, spot.yaw, 0f);
-        boss.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
+        java.util.Objects.requireNonNull(boss.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(health);
         boss.setHealth((float) health);
-        // Grow the boss to the set height in blocks (0 = normal size)
-        double height = Math.max(0, t.getDouble("height", 8));
+        // size: how tall the boss is in blocks (0 = normal size); "height" is the older name
+        double height = Math.max(0, t.getDouble("size", t.getDouble("height", 8)));
         var scale = boss.getAttribute(Attributes.SCALE);
         if (height > 0 && scale != null && boss.getBbHeight() > 0) {
             scale.setBaseValue(Math.max(0.0625, Math.min(16, height / boss.getBbHeight())));
         }
+        // speed: walking speed compared to normal (1 = normal)
+        var speedAttr = boss.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speedAttr != null) speedAttr.setBaseValue(speedAttr.getBaseValue() * Math.max(0.1, Math.min(5, t.getDouble("speed", 1))));
+        // knockback: how far a hit pushes it (1 = normal, 0 = not at all)
+        var kbAttr = boss.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
+        if (kbAttr != null) kbAttr.setBaseValue(1 - Math.max(0, Math.min(1, t.getDouble("knockback", 1))));
         if (boss instanceof Creeper creeper) {
             V.C.powerCreeper(creeper);
             creeper.goalSelector.removeAllGoals(g -> g instanceof SwellGoal);
@@ -112,7 +135,8 @@ public final class BossRun implements StyleRun {
             if (team == null) team = sb.addPlayerTeam(teamName(i));
             team.setColor(RAINBOW[i]);
         }
-        sb.addPlayerToTeam(boss.getScoreboardName(), sb.getPlayerTeam(teamName(0)));
+        PlayerTeam first = sb.getPlayerTeam(teamName(0));
+        if (first != null) sb.addPlayerToTeam(boss.getScoreboardName(), first);
         Msg.broadcast(server, "boss_spawn");
     }
 
@@ -131,6 +155,42 @@ public final class BossRun implements StyleRun {
         return true;
     }
 
+    // ---------- rainbow glow, shared with the Piñata ----------
+
+    public static int rainbowSize() {
+        return RAINBOW.length;
+    }
+
+    /** Makes the rainbow glow teams if they aren't there yet. */
+    public static void ensureTeams(MinecraftServer server) {
+        Scoreboard sb = server.getScoreboard();
+        for (int i = 0; i < RAINBOW.length; i++) {
+            PlayerTeam team = sb.getPlayerTeam(teamName(i));
+            if (team == null) team = sb.addPlayerTeam(teamName(i));
+            team.setColor(RAINBOW[i]);
+        }
+    }
+
+    /** Sets an entity's glow to rainbow color i. */
+    public static void paint(MinecraftServer server, Entity e, int i) {
+        Scoreboard sb = server.getScoreboard();
+        PlayerTeam team = sb.getPlayerTeam(teamName(Math.floorMod(i, RAINBOW.length)));
+        if (team != null) sb.addPlayerToTeam(e.getScoreboardName(), team);
+    }
+
+    /** Colored sparkles around an entity, sized to it. */
+    public static void sparkle(ServerLevel level, RandomSource rnd, Entity e, int ticks) {
+        if (ticks % 2 != 0) return;
+        double w = Math.max(1.4, e.getBbWidth() * 1.2), h = Math.max(1.9, e.getBbHeight());
+        int count = (int) Math.max(3, Math.min(12, w * h / 2));
+        for (int i = 0; i < count; i++) {
+            int color = SPARKLES[rnd.nextInt(SPARKLES.length)];
+            V.C.particles(level, V.C.dust(color, 1.2f), e.getX() + (rnd.nextDouble() - 0.5) * w,
+                    e.getY() + rnd.nextDouble() * h, e.getZ() + (rnd.nextDouble() - 0.5) * w, 1, 0, 0, 0, 0);
+        }
+        if (ticks % 10 == 0) V.C.particles(level, ParticleTypes.END_ROD, e.getX(), e.getY() + h / 2, e.getZ(), 4, w / 3, h / 3, w / 3, 0.02);
+    }
+
     /** Removes the rainbow teams left behind if the server stopped mid-fight. */
     public static void clearTeams(MinecraftServer server) {
         Scoreboard sb = server.getScoreboard();
@@ -141,10 +201,59 @@ public final class BossRun implements StyleRun {
     }
 
     public void onHit(ServerPlayer p, float amount) {
+        // Knocked out players keep what they earned, but get no share of the boss loot
+        if (knockedOut.contains(p.getUUID())) return;
         damage.merge(p.getUUID(), amount, Float::sum);
     }
 
+    /**
+     * A fireball took a player's last heart: they go to the knockout spot (or back where they came from when none is
+     * set) with half a heart, and are out of the boss loot. False when knockout is off, so they just stay at half a heart.
+     */
+    public boolean knockOut(ServerPlayer p) {
+        if (!knockout || !protects(p)) return false;
+        knockedOut.add(p.getUUID());
+        damage.remove(p.getUUID());
+        p.setHealth(1f);
+        p.clearFire();
+        PartyData.Spot spot = PartyData.get().spots.get(KNOCKOUT_SPOT);
+        ServerLevel to = spot == null ? null : PartyUtil.spotLevel(com.tac5studios.codexvoteparty.CodexVoteParty.server(), spot);
+        if (to != null) {
+            if (p.isPassenger()) p.stopRiding();
+            V.C.teleport(p, to, spot.x, spot.y, spot.z, spot.yaw, spot.pitch);
+        } else {
+            PartyManager.sendHome(p);
+        }
+        Msg.send(p, "boss_knocked_out");
+        com.tac5studios.codexvoteparty.data.History.log("boss: " + p.getName().getString() + " knocked out");
+        return true;
+    }
+
+    /** Fireballs thrown so far this fight. */
+    public int fireballsThrown() {
+        return thrown;
+    }
+
+    public boolean isKnockedOut(UUID player) {
+        return knockedOut.contains(player);
+    }
+
+    /** Players at the knockout spot get their hearts back fast while the fight runs. */
+    private void restore(MinecraftServer server) {
+        PartyData.Spot spot = PartyData.get().spots.get(KNOCKOUT_SPOT);
+        ServerLevel at = spot == null ? null : PartyUtil.spotLevel(server, spot);
+        if (at == null) return;
+        var regen = V.C.effect("minecraft:regeneration");
+        if (regen == null) return;
+        for (ServerPlayer p : PartyUtil.near(at, PartyUtil.spotPos(spot), restoreRadius)) {
+            if (p.getHealth() < p.getMaxHealth()) {
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(regen, 50, restoreLevel - 1, true, true));
+            }
+        }
+    }
+
     /** Players near the fight can't die. */
+    @SuppressWarnings("resource")
     public boolean protects(ServerPlayer p) {
         return level != null && p.level() == level && p.position().distanceToSqr(home) <= protectRadius * (double) protectRadius;
     }
@@ -194,6 +303,8 @@ public final class BossRun implements StyleRun {
             }
         }
         if (ticks % blastEvery == 0) blast();
+        if (fireballEvery > 0 && ticks % fireballEvery == 0) fireballs();
+        if (ticks % 20 == 0) restore(server);
         return false;
     }
 
@@ -216,6 +327,31 @@ public final class BossRun implements StyleRun {
         }
     }
 
+    /** Ghast fireballs at up to fireball_targets random players near the fight. Normal damage, no block damage. */
+    private void fireballs() {
+        fireballs.removeIf(Entity::isRemoved);
+        List<ServerPlayer> near = new java.util.ArrayList<>();
+        for (ServerPlayer p : PartyUtil.near(level, home, protectRadius)) {
+            if (!p.isSpectator() && !p.isCreative() && p.isAlive()) near.add(p);
+        }
+        java.util.Collections.shuffle(near, new java.util.Random(rnd.nextLong()));
+        Vec3 from = new Vec3(boss.getX(), boss.getY() + boss.getBbHeight() * 0.75, boss.getZ());
+        for (int i = 0; i < Math.min(fireballTargets, near.size()); i++) {
+            ServerPlayer p = near.get(i);
+            if (knockedOut.contains(p.getUUID())) continue;
+            Vec3 dir = p.getEyePosition().subtract(from).normalize();
+            LargeFireball fb = new LargeFireball(level, boss, dir, fireballPower);
+            // Start just outside the boss so it doesn't hit itself
+            Vec3 start = from.add(dir.scale(boss.getBbWidth() * 0.6 + 1));
+            fb.setPos(start.x, start.y, start.z);
+            fb.addTag(FIREBALL_TAG);
+            level.addFreshEntity(fb);
+            fireballs.add(fb);
+            thrown++;
+        }
+        if (!near.isEmpty()) level.playSound(null, from.x, from.y, from.z, SoundEvents.GHAST_SHOOT, SoundSource.HOSTILE, 3f, 0.8f);
+    }
+
     private void reward(MinecraftServer server) {
         if (ended) return;
         ended = true;
@@ -233,7 +369,8 @@ public final class BossRun implements StyleRun {
     }
 
     private void cleanup(MinecraftServer server) {
-        clearTeams(server);
+        // The Piñata uses the same glow teams; leave them while it's still running
+        if (PinataRun.active() == null) clearTeams(server);
         active = null;
     }
 
@@ -246,6 +383,8 @@ public final class BossRun implements StyleRun {
     @Override
     public void stop(MinecraftServer server) {
         if (boss != null && !boss.isRemoved()) boss.discard();
+        for (LargeFireball f : fireballs) if (!f.isRemoved()) f.discard();
+        fireballs.clear();
         cleanup(server);
     }
 }

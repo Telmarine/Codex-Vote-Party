@@ -86,6 +86,9 @@ public final class Rewards {
                 case "command" -> str(e, "command", "");
                 case "coins" -> str(e, "amount", "0");
                 case "title" -> str(e, "title", "");
+                // An exact copy of an item (added with /voteparty additem), and a loot table from any datapack or mod
+                case "stack" -> str(e, "stack", "");
+                case "loot" -> str(e, "table", "");
                 default -> str(e, "item", "minecraft:air");
             };
             int min = e.has("min") ? e.get("min").getAsInt() : (e.has("count") ? e.get("count").getAsInt() : 1);
@@ -118,6 +121,10 @@ public final class Rewards {
         for (int i = 0; i < rolls; i++) {
             Entry e = pick(pool.entries());
             if (e == null || RANDOM.nextDouble() >= e.chance()) continue;
+            if (e.type().equals("loot")) {
+                out.addAll(loot(server, e.value()));
+                continue;
+            }
             Result r = make(server, e);
             if (r != null) out.add(r);
         }
@@ -152,7 +159,7 @@ public final class Rewards {
             y -= Math.max(0, e.weight());
             if (y <= 0) return e;
         }
-        return chosen.get(chosen.size() - 1);
+        return chosen.getLast();
     }
 
     private static Result make(MinecraftServer server, Entry e) {
@@ -168,6 +175,16 @@ public final class Rewards {
                 }
             case "title":
                 return new Result(null, "titlescroll give {player} \"" + e.value().replace("\"", "") + "\" 1", 0);
+            case "stack":
+                try {
+                    ItemStack s = V.C.loadItem(server, e.value());
+                    if (s.isEmpty()) throw new IllegalArgumentException("unknown or empty item");
+                    s.setCount(Math.min(amount, s.getMaxStackSize()));
+                    return new Result(s, null, 0);
+                } catch (Exception ex) {
+                    CodexVoteParty.LOGGER.warn("[VoteParty] Bad saved item in a reward pool ({})", ex.getMessage());
+                    return null;
+                }
             default:
                 try {
                     ItemStack s = V.C.parseItem(server, e.value());
@@ -177,6 +194,62 @@ public final class Rewards {
                     CodexVoteParty.LOGGER.warn("[VoteParty] Bad item in a reward pool: {} ({})", e.value(), ex.getMessage());
                     return null;
                 }
+        }
+    }
+
+    /**
+     * Rolls a loot table (a datapack's own custom items, a mod's tables, or vanilla ones like chests/end_city_treasure)
+     * and turns what comes out into normal reward items.
+     */
+    private static List<Result> loot(MinecraftServer server, String table) {
+        List<Result> out = new ArrayList<>();
+        net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse(table);
+        if (id == null) {
+            CodexVoteParty.LOGGER.warn("[VoteParty] Bad loot table name in a reward pool: {}", table);
+            return out;
+        }
+        try {
+            net.minecraft.world.level.storage.loot.LootTable t = server.reloadableRegistries().getLootTable(
+                    net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE, id));
+            if (t == net.minecraft.world.level.storage.loot.LootTable.EMPTY) {
+                CodexVoteParty.LOGGER.warn("[VoteParty] Loot table {} doesn't exist (is its datapack loaded?)", table);
+                return out;
+            }
+            net.minecraft.world.level.storage.loot.LootParams params = new net.minecraft.world.level.storage.loot.LootParams.Builder(server.overworld())
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, net.minecraft.world.phys.Vec3.ZERO)
+                    .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+            for (ItemStack s : t.getRandomItems(params)) if (!s.isEmpty()) out.add(new Result(s, null, 0));
+        } catch (Exception ex) {
+            CodexVoteParty.LOGGER.warn("[VoteParty] Couldn't roll loot table {}: {}", table, ex.toString());
+        }
+        return out;
+    }
+
+    /**
+     * /voteparty additem: saves an exact copy of the item (name, lore, enchantments, model, custom data, modded
+     * components) into a pool file. Returns false when the pool file can't be written.
+     */
+    public static boolean addStack(MinecraftServer server, String pool, ItemStack stack, String rarity) {
+        Path file = Configs.dir().resolve("rewards").resolve(pool + ".json");
+        try {
+            JsonObject o = Files.exists(file) ? JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject() : new JsonObject();
+            if (!o.has("rolls")) o.addProperty("rolls", 1);
+            JsonArray entries = o.has("entries") ? o.getAsJsonArray("entries") : new JsonArray();
+            JsonObject e = new JsonObject();
+            e.addProperty("type", "stack");
+            e.addProperty("stack", V.C.saveItem(server, stack.copyWithCount(1)));
+            e.addProperty("min", stack.getCount());
+            e.addProperty("max", stack.getCount());
+            e.addProperty("rarity", rarity);
+            entries.add(e);
+            o.add("entries", entries);
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, new com.google.gson.GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(o), StandardCharsets.UTF_8);
+            load(Configs.dir().resolve("rewards"));
+            return true;
+        } catch (Exception ex) {
+            CodexVoteParty.LOGGER.warn("[VoteParty] Couldn't add the item to {}: {}", file, ex.toString());
+            return false;
         }
     }
 

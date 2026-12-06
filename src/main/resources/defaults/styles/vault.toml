@@ -1,3 +1,15 @@
 # Vault: every player gets Party Keys. Each key opens the party Vault once for one item from rewards/vault.json.
 countdown = 10
+# return_after: send players who used Join back to where they were when the party ends (or is stopped).
+# false = they stay and leave on their own, so they can pick up any loot first.
+return_after = false
 keys_per_player = 1
+# The hologram over the Vault. One line of text per entry, each in its own quotes; & color codes work and
+# {key} is the Party Key name. Add a line: ["&6&lParty Vault", "&7Right-click with a {key}"]. No hologram: []
+hologram = ["&6&lParty Vault"]
+# Heights in blocks above the bottom of the Vault block (the Vault itself is 1 block tall).
+# hologram_height: where the hologram text sits. item_height: where the spinning item sits (its middle).
+hologram_height = 2.5
+item_height = 1.75
+# Opening animation: items cycle above the Vault, slow down and land on the reward. false = the reward is given right away
+animation = true

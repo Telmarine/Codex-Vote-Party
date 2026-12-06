@@ -70,6 +70,10 @@ public final class Configs {
         copyDefault("messages.toml", dir.resolve("messages.toml"));
         for (Style s : Style.values()) copyDefault("styles/" + s.id() + ".toml", dir.resolve("styles").resolve(s.id() + ".toml"));
         for (String pool : DEFAULT_POOLS) copyDefault("rewards/" + pool + ".json", dir.resolve("rewards").resolve(pool + ".json"));
+        // Settings and messages added in a newer version go into files that already exist (nothing there is changed)
+        ConfigMerge.addMissing("settings.toml", dir.resolve("settings.toml"));
+        ConfigMerge.addMissing("messages.toml", dir.resolve("messages.toml"));
+        for (Style s : Style.values()) ConfigMerge.addMissing("styles/" + s.id() + ".toml", dir.resolve("styles").resolve(s.id() + ".toml"));
 
         settings = Settings.read(Toml.read(dir.resolve("settings.toml")));
         STYLES.clear();

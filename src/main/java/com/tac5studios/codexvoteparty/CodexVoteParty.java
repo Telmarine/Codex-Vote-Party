@@ -11,7 +11,6 @@ import com.tac5studios.codexvoteparty.top.TopVoters;
 import com.tac5studios.codexvoteparty.vote.BuiltInListener;
 import com.tac5studios.codexvoteparty.vote.VoteHooks;
 import net.minecraft.server.MinecraftServer;
-import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
@@ -29,7 +28,7 @@ public final class CodexVoteParty {
 
     private static MinecraftServer server;
 
-    public CodexVoteParty(IEventBus modBus, ModContainer container) {
+    public CodexVoteParty(ModContainer container) {
         Features.register(container);
         NeoForge.EVENT_BUS.addListener(CodexVoteParty::onStarted);
         NeoForge.EVENT_BUS.addListener(CodexVoteParty::onStopping);
@@ -57,6 +56,7 @@ public final class CodexVoteParty {
     private static void onStopping(ServerStoppingEvent e) {
         BuiltInListener.stop();
         PartyManager.shutdown();
+        com.tac5studios.codexvoteparty.party.VaultFx.finishAll(e.getServer());
         PartyData.save();
         com.tac5studios.codexvoteparty.data.History.close();
         server = null;
@@ -67,6 +67,7 @@ public final class CodexVoteParty {
         VoteHooks.drain(server);
         OwnedItems.tick();
         PartyManager.tick(server);
+        com.tac5studios.codexvoteparty.party.VaultFx.tick(server);
         if (server.getTickCount() % 20 == 0) TopVoters.tick(server);
         if (server.getTickCount() % 1200 == 0) PartyData.saveIfDirty();
     }

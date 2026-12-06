@@ -1,14 +1,51 @@
 # Boss: a charged creeper with a rainbow glow (a cow on Peaceful). It never explodes and nobody can die in the fight.
 countdown = 90
+# return_after: send players who used Join back to where they were when the party ends (or is stopped).
+# false = they stay and leave on their own, so they can pick up any loot first.
+# A knocked out fighter with no knockout spot set is sent back either way.
+return_after = false
+
+# ---------- Boss size, speed, knockback and health ----------
+# Change a number, save, then run /voteparty reload. The next Boss uses the new values.
+
+# size: how tall the boss is, in blocks. 8 = eight blocks tall, 0 = normal size
+size = 8
+# speed: how fast the boss walks. 1 = normal, 1.5 = 50% faster, 0.5 = half speed (0.1 to 5)
+speed = 1
+# knockback: how far the boss is pushed when hit. 1 = normal, 0.5 = half as far, 0 = doesn't move (0 to 1)
+knockback = 1
+# health: the boss's total health (2 health = 1 heart)
+health = 1000
+
+# ---------- Fireball attacks ----------
+# The boss throws ghast fireballs at random players near the fight. They do normal fireball damage
+# (players near the fight still can't die) but never break blocks or start fires.
+# fireball_every: seconds between throws (0 = no fireballs)
+fireball_every = 3
+# fireball_targets: how many random players it aims at each time
+fireball_targets = 5
+# fireball_power: size of the fireball's explosion. 1 = normal ghast fireball, 0 = direct hits only (0 to 4)
+fireball_power = 1
+
+# ---------- Knockout ----------
+# knockout: a fireball that would take a player's last heart sends them to the knockout spot instead
+# (/voteparty setspot knockout) with half a heart. They keep every reward they already got, but they're out
+# of the boss loot when it's beaten. With no knockout spot set, they go back where they came from.
+# false = they just stay in the fight at half a heart.
+knockout = true
+# The knockout spot is also a restoration area while the fight runs: players within restore_radius blocks
+# of it get their hearts back fast. restore_level is the Regeneration level (5 = very fast, 1 = slow; 1 to 10).
+restore_radius = 8
+restore_level = 5
+
+# ---------- Everything else ----------
 # Fewest players online before the Boss is picked on its own (staff can still start it by hand)
 min_players = 3
-health = 1000
-# How tall the boss is, in blocks (0 = normal size)
-height = 8
 # Seconds before it gets away
 time_limit = 300
 # A knockback blast (no damage) every this many seconds
 blast_every = 6
+# How far the blast reaches, in blocks, and how hard it pushes players (0 = no push)
 blast_radius = 6
 blast_strength = 1.5
 # Ticks between glow color changes

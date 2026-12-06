@@ -37,8 +37,6 @@ hold_bar_color = "yellow"
 warmup_seconds = 3
 cancel_on_move = true
 cancel_on_damage = true
-# Send players back to where they were when the party ends
-return_after = true
 
 [pick]
 # How the style is picked: fixed, random, rotation, player_vote
@@ -75,6 +73,15 @@ name = "&d&lPresent"
 # The item a Party Key is made from. Party Keys never open normal Vaults.
 item = "minecraft:trial_key"
 name = "&6&lParty Key"
+
+[strike_reward]
+# The item a player gets straight into their inventory for every hit on a Piñata llama or the Boss.
+# Turned on and off per style in features.toml (pinata_strike_reward, boss_strike_reward).
+# These items are marked by the mod, so they don't stack with plain items of the same kind and can be told apart.
+item = "minecraft:amethyst_shard"
+name = "&d&lCrystal Shard"
+# How many per hit
+amount = 1
 
 [streaks]
 # Days a player can miss without losing their streak

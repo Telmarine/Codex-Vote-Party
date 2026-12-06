@@ -12,6 +12,7 @@ import com.tac5studios.codexvoteparty.data.PartyData;
 import com.tac5studios.codexvoteparty.detect.RewardDetector;
 import com.tac5studios.codexvoteparty.menu.SetupMenu;
 import com.tac5studios.codexvoteparty.party.PartyManager;
+import com.tac5studios.codexvoteparty.party.styles.BossRun;
 import com.tac5studios.codexvoteparty.party.PartyUtil;
 import com.tac5studios.codexvoteparty.party.Style;
 import com.tac5studios.codexvoteparty.party.VaultBlock;
@@ -73,7 +74,8 @@ public final class VoteCommands {
                                 .executes(c -> setMeter(c.getSource(), IntegerArgumentType.getInteger(c, "amount")))))
                 .then(Commands.literal("setspot").requires(s -> Perm.has(s, Perm.SETSPOT))
                         .then(Commands.argument("style", StringArgumentType.word()).suggests((c, b) -> SharedSuggestionProvider.suggest(
-                                        Style.enabledStyles().stream().filter(st -> st.needsSpot).map(Style::id), b))
+                                        java.util.stream.Stream.concat(Style.enabledStyles().stream().filter(st -> st.needsSpot).map(Style::id),
+                                                java.util.stream.Stream.of(BossRun.KNOCKOUT_SPOT)), b))
                                 .executes(c -> setSpot(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "style")))))
                 .then(Commands.literal("sethologram").requires(s -> Perm.has(s, Perm.SETHOLOGRAM))
                         .then(Commands.literal(TopVoters.TOP).executes(c -> setHologram(c.getSource().getPlayerOrException(), TopVoters.TOP)))
@@ -88,15 +90,24 @@ public final class VoteCommands {
                         .then(Commands.argument("pool", StringArgumentType.word())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(Rewards.poolIds(), b))
                                 .executes(c -> setupOpen(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "pool")))))
+                // Hold any item (your own custom ones included) and copy it exactly into a reward pool
+                .then(Commands.literal("additem").requires(s -> Perm.has(s, Perm.SETUP))
+                        .then(Commands.argument("pool", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(Rewards.poolIds(), b))
+                                .executes(c -> addItem(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "pool"), "common"))
+                                .then(Commands.argument("rarity", StringArgumentType.word())
+                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(Configs.settings().rarities.keySet(), b))
+                                        .executes(c -> addItem(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "pool"),
+                                                StringArgumentType.getString(c, "rarity"))))))
                 .then(Commands.literal("top").requires(s -> Perm.has(s, Perm.TOP)).executes(c -> top(c.getSource())))
                 // A reason is required for every stop; it's shown to everyone and kept in the history
                 .then(Commands.literal("stop").requires(s -> Perm.has(s, Perm.STOP))
                         .executes(c -> needReason(c.getSource()))
                         .then(Commands.literal("rewards").executes(c -> needReason(c.getSource()))
-                                .then(reason().executes(c -> stop(c.getSource(), true, false, reason(c)))))
+                                .then(reason().executes(c -> stop(c.getSource(), true, reason(c)))))
                         .then(Commands.literal("norewards").executes(c -> needReason(c.getSource()))
-                                .then(reason().executes(c -> stop(c.getSource(), false, false, reason(c)))))
-                        .then(reason().executes(c -> stop(c.getSource(), true, false, reason(c)))))
+                                .then(reason().executes(c -> stop(c.getSource(), false, reason(c)))))
+                        .then(reason().executes(c -> stop(c.getSource(), true, reason(c)))))
                 .then(Commands.literal("switch").requires(s -> Perm.has(s, Perm.START))
                         .then(Commands.argument("style", StringArgumentType.word())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(readyIds(), b))
@@ -166,8 +177,8 @@ public final class VoteCommands {
         return 0;
     }
 
-    private static int stop(CommandSourceStack src, boolean rewards, boolean later, String reason) {
-        if (!PartyManager.stop(src.getServer(), rewards, later, reason, "staff")) {
+    private static int stop(CommandSourceStack src, boolean rewards, String reason) {
+        if (!PartyManager.stop(src.getServer(), rewards, false, reason, "staff")) {
             Msg.send(src, "admin_nothing_running");
             return 0;
         }
@@ -251,6 +262,12 @@ public final class VoteCommands {
     }
 
     private static int removeSpot(CommandSourceStack src, String styleId) {
+        if (styleId.equalsIgnoreCase(BossRun.KNOCKOUT_SPOT)) {
+            boolean had = PartyData.get().spots.remove(BossRun.KNOCKOUT_SPOT) != null;
+            PartyData.dirty();
+            Msg.send(src, had ? "admin_spot_removed" : "admin_no_spot_set", "style", "Knockout");
+            return had ? 1 : 0;
+        }
         Style s = Style.byId(styleId);
         PartyData d = PartyData.get();
         PartyData.Spot old = s == null ? null : d.spots.get(s.id());
@@ -260,7 +277,10 @@ public final class VoteCommands {
         }
         if (s == Style.VAULT) {
             ServerLevel ol = PartyUtil.spotLevel(src.getServer(), old);
-            if (ol != null) VaultBlock.remove(ol, old);
+            if (ol != null) {
+                    com.tac5studios.codexvoteparty.party.VaultFx.removeHologram(ol, old);
+                    VaultBlock.remove(ol, old);
+                }
         }
         d.spots.remove(s.id());
         PartyData.dirty();
@@ -416,6 +436,13 @@ public final class VoteCommands {
     }
 
     private static int setSpot(ServerPlayer p, String styleId) {
+        if (styleId.equalsIgnoreCase(BossRun.KNOCKOUT_SPOT)) {
+            // Where knocked out Boss fighters go to get their hearts back
+            PartyData.get().spots.put(BossRun.KNOCKOUT_SPOT, new PartyData.Spot(V.C.dimensionId(V.C.level(p)), p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
+            PartyData.dirty();
+            Msg.send(p, "admin_spot_set", "style", "Knockout");
+            return 1;
+        }
         Style s = Style.byId(styleId);
         if (s == null || !s.needsSpot) {
             Msg.send(p, "admin_no_style");
@@ -427,9 +454,13 @@ public final class VoteCommands {
         if (s == Style.VAULT) {
             if (old != null) {
                 ServerLevel ol = PartyUtil.spotLevel(com.tac5studios.codexvoteparty.CodexVoteParty.server(), old);
-                if (ol != null) VaultBlock.remove(ol, old);
+                if (ol != null) {
+                    com.tac5studios.codexvoteparty.party.VaultFx.removeHologram(ol, old);
+                    VaultBlock.remove(ol, old);
+                }
             }
             VaultBlock.place(V.C.level(p), spot);
+            com.tac5studios.codexvoteparty.party.VaultFx.hologram(V.C.level(p), spot);
             // Stand next to the Vault, not inside it
             p.teleportTo(p.getX() + 1, p.getY(), p.getZ());
         }
@@ -474,6 +505,27 @@ public final class VoteCommands {
         return 1;
     }
 
+    private static int addItem(ServerPlayer p, String pool, String rarity) {
+        pool = pool.toLowerCase(java.util.Locale.ROOT);
+        rarity = rarity.toLowerCase(java.util.Locale.ROOT);
+        if (!pool.matches("[a-z0-9_]+")) return 0;
+        ItemStack held = p.getMainHandItem();
+        if (held.isEmpty()) {
+            Msg.send(p, "admin_additem_empty");
+            return 0;
+        }
+        if (!Configs.settings().rarities.containsKey(rarity)) {
+            Msg.send(p, "admin_additem_rarity", "rarity", rarity);
+            return 0;
+        }
+        if (!Rewards.addStack(com.tac5studios.codexvoteparty.CodexVoteParty.server(), pool, held, rarity)) {
+            Msg.send(p, "admin_additem_failed", "pool", pool);
+            return 0;
+        }
+        Msg.send(p, "admin_additem_done", "item", held.getHoverName().getString(), "count", held.getCount(), "pool", pool, "rarity", rarity);
+        return 1;
+    }
+
     private static int setupOpen(ServerPlayer p, String pool) {
         if (!pool.matches("[a-z0-9_]+")) return 0;
         PartyData.get().setupSeen = true;
@@ -486,6 +538,11 @@ public final class VoteCommands {
         Configs.loadAll();
         com.tac5studios.codexvoteparty.reward.PresentDispense.register();
         RewardDetector.scan();
+        PartyData.Spot vault = PartyData.get().spots.get(Style.VAULT.id());
+        if (vault != null) {
+            ServerLevel vl = PartyUtil.spotLevel(src.getServer(), vault);
+            if (vl != null) com.tac5studios.codexvoteparty.party.VaultFx.hologram(vl, vault);
+        }
         PartyManager.refresh(src.getServer());
         Msg.send(src, "admin_reloaded");
         return 1;

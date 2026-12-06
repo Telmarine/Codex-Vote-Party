@@ -4,3 +4,4 @@
 \bResourceLocation\b => Identifier
 \bnet\.minecraft\.world\.entity\.animal\.horse\.Llama\b => net.minecraft.world.entity.animal.equine.Llama
 \.dimension\(\)\.location\(\) => .dimension().identifier()
+\bnet\.minecraft\.world\.entity\.projectile\.LargeFireball\b => net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball

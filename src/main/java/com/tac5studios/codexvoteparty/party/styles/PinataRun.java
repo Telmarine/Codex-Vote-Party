@@ -54,8 +54,8 @@ public final class PinataRun implements StyleRun {
     /** Everyone who hit a given llama, for its final burst. */
     private final Map<UUID, Map<UUID, Boolean>> hitters = new HashMap<>();
     private ServerLevel level;
-    private boolean spotClaimed;
-    private int ticks, timeLimit, dropEvery, burstRolls;
+    private int ticks, timeLimit, dropEvery, burstRolls, colorEvery, colorIndex;
+    private boolean glow;
 
     public static PinataRun active() {
         return active;
@@ -67,6 +67,15 @@ public final class PinataRun implements StyleRun {
         int maxLlamas = Math.max(1, Math.min(5, t.getInt("llama_count", 5)));
         int playersPerLlama = Math.max(1, t.getInt("players_per_llama", 5));
         double healthPerPlayer = Math.max(1, t.getDouble("health_per_player", 50));
+        // How big the llamas are (1 = normal size)
+        double size = Math.max(0.1, Math.min(16, t.getDouble("size", t.getDouble("scale", 2))));
+        // Walking speed compared to a normal llama (1 = normal, 1.25 = 25% faster)
+        double speed = Math.max(0.1, Math.min(5, t.getDouble("speed", 1.25)));
+        // How far a hit pushes it (1 = normal, 0 = not at all)
+        double knockback = Math.max(0, Math.min(1, t.getDouble("knockback", 1)));
+        glow = t.getBool("rainbow_glow", true);
+        colorEvery = Math.max(1, t.getInt("color_every_ticks", 8));
+        if (glow) BossRun.ensureTeams(server);
         int radius = Math.max(3, t.getInt("radius", 12));
         timeLimit = Math.max(30, t.getInt("time_limit", 300)) * 20;
         dropEvery = Math.max(1, t.getInt("drop_every_damage", 50));
@@ -82,7 +91,7 @@ public final class PinataRun implements StyleRun {
         int count = Math.max(1, Math.min(maxLlamas, (players + playersPerLlama - 1) / playersPerLlama));
         double health = Math.min(1000, healthPerPlayer * players);
         com.tac5studios.codexvoteparty.data.History.log("pinata: " + players + " player(s) at the spot, " + count + " llama(s), " + (int) health + " health each");
-        spotClaimed = Hooks.isClaimed(level, home);
+        boolean spotClaimed = Hooks.isClaimed(level, home);
         List<ItemStack> colors = new ArrayList<>(List.of(CARPETS));
         Collections.shuffle(colors, new Random(rnd.nextLong()));
         for (int i = 0; i < count; i++) {
@@ -94,8 +103,14 @@ public final class PinataRun implements StyleRun {
                 z = spot.z;
             }
             l.moveTo(x, spot.y, z, rnd.nextFloat() * 360f, 0f);
-            l.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
+            java.util.Objects.requireNonNull(l.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(health);
             l.setHealth((float) health);
+            var scaleAttr = l.getAttribute(Attributes.SCALE);
+            if (scaleAttr != null) scaleAttr.setBaseValue(size);
+            var speedAttr = l.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (speedAttr != null) speedAttr.setBaseValue(speedAttr.getBaseValue() * speed);
+            var kbAttr = l.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
+            if (kbAttr != null) kbAttr.setBaseValue(1 - knockback);
             V.C.setCarpet(l, colors.get(i).copy());
             l.setPersistenceRequired();
             l.restrictTo(home, radius);
@@ -103,8 +118,10 @@ public final class PinataRun implements StyleRun {
             l.setCustomName(Msg.plain("&d&lPiñata"));
             l.targetSelector.removeAllGoals(g -> true);
             l.goalSelector.removeAllGoals(g -> g instanceof RangedAttackGoal);
+            if (glow) l.setGlowingTag(true);
             llamas.add(l);
             level.addFreshEntity(l);
+            if (glow) BossRun.paint(server, l, i * 2);
         }
         Msg.broadcast(server, "pinata_spawn");
     }
@@ -165,12 +182,23 @@ public final class PinataRun implements StyleRun {
         if (llamas.isEmpty()) {
             Msg.broadcast(server, "pinata_done");
             active = null;
+            if (BossRun.active() == null) BossRun.clearTeams(server);
             return true;
         }
         if (ticks >= timeLimit) {
             Msg.broadcast(server, "pinata_timeout");
             stop(server);
             return true;
+        }
+        if (glow) {
+            // Rainbow glow and sparkles, like the Boss; each llama a few colors apart
+            if (ticks % colorEvery == 0) colorIndex++;
+            for (int i = 0; i < llamas.size(); i++) {
+                Llama l = llamas.get(i);
+                if (l.isRemoved()) continue;
+                if (ticks % colorEvery == 0) BossRun.paint(server, l, colorIndex + i * 2);
+                BossRun.sparkle(level, rnd, l, ticks);
+            }
         }
         return false;
     }
@@ -180,5 +208,6 @@ public final class PinataRun implements StyleRun {
         for (Llama l : llamas) if (!l.isRemoved()) l.discard();
         llamas.clear();
         active = null;
+        if (BossRun.active() == null) BossRun.clearTeams(server);
     }
 }

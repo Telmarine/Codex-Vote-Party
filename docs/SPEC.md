@@ -29,10 +29,10 @@ Votes fill a server-wide meter. When the meter is full, a vote party runs for ev
 
 - Each style has its own countdown in its style file. 60 seconds when a style file doesn't set one.
 - A party runs with as few as one player online. The Boss needs `min_players` online (default 3, `styles/boss.toml`) before it's picked on its own; staff can still start it by hand.
-- Party spots: `/voteparty setspot <style>` sets a spot per style (Drop, Piñata, Vault, Boss). Setting the Vault spot places the Vault block.
+- Party spots: `/voteparty setspot <style>` sets a spot per style (Piñata, Vault, Boss). Drop has no spot: items rain around each player wherever they are. Setting the Vault spot places the Vault block. `/voteparty setspot knockout` sets the Boss knockout and restoration spot.
 - During the countdown players get a clickable Join message, or use `/voteparty join`.
 - `warmup_seconds` before the teleport. 0 sends players right away. Cancel on move/damage is its own setting.
-- When the party ends players go back to where they were.
+- When the party ends players stay where they are. With `return_after = true` in the style's file (`pinata.toml`, `vault.toml`, `boss.toml`; off by default) players who used Join are sent back to where they were. Styles with no teleport (Gift, Drop, Buff, Raffle) have no such setting.
 - Teleport has its own switch.
 
 ## 4. Party styles
@@ -47,9 +47,11 @@ Each style has its own switch, countdown, settings and reward pool.
 - Full inventory: the Present goes to `/voteparty claim` and the player gets a chat message. It never drops on the ground.
 
 ### Drop
-- Items rain down around each player at the party spot. Players who aren't at the spot get their share straight to inventory (or claim) when the rain ends.
+- Items rain down around each player wherever they are (any dimension). No party spot, no teleport. Under a roof or in a cave the items fall from just below the ceiling.
+- Anything that hasn't fallen when the rain ends (a player who logged off, say) goes straight to inventory, or to `/voteparty claim` when they're offline.
 - Each player only sees and picks up their own drops. The server only sends each player's items to that player.
-- Settings: duration, item count, area, reward pool, despawn time.
+- Party loot (Drop and Piñata) is picked up by its owner straight into their inventory, so claim protection never blocks it.
+- Settings: duration, item count, radius around each player, drop height, reward pool, despawn time.
 
 ### Piñata
 - Llamas spawn at the party spot, each with a different carpet color: one per 5 players at the spot (`players_per_llama`), up to `llama_count` (5 max).
@@ -62,6 +64,8 @@ Each style has its own switch, countdown, settings and reward pool.
 - Opened with a Party Key, one item per key, rolled from a 16-item pool.
 - Party Keys are normal items. They can be traded or sold and aren't tied to a player.
 - A player with several keys can open the Vault once per key.
+- A hologram floats over the Vault: `hologram` in `styles/vault.toml`, a list with one line of text per entry (default `["&6&lParty Vault"]`, `[]` = none, `{key}` = the Party Key name). It's placed when the spot is set, on `/voteparty reload`, and the first time the Vault is used.
+- Opening animation (`animation` in `styles/vault.toml`): items from the pool cycle above the Vault, slow down over about 2.5 seconds and land on the reward, which then goes to the player. One key at a time per player; rewards still cycling when the server stops are handed out, and offline players get theirs in `/voteparty claim`.
 
 ### Buff
 - Potion effects for every player online, wherever they are. No teleport.
@@ -69,8 +73,8 @@ Each style has its own switch, countdown, settings and reward pool.
 
 ### Boss
 - A charged creeper with a glow outline that cycles through rainbow colors and random colored sparkle particles. On Peaceful (which removes creepers) it's a cow instead.
-- 8 blocks tall by default (`height` in `styles/boss.toml`, 0 = normal size).
-- Its blasts only knock players back. No block damage, no player damage, nobody can die in the fight.
+- 8 blocks tall by default. Size, speed, knockback and health are at the top of `styles/boss.toml`; the Piñata has the same four at the top of `styles/pinata.toml`.
+- Its blasts only knock players back (no damage). Every `fireball_every` seconds (default 3) it throws ghast fireballs at up to `fireball_targets` random players (default 5): normal fireball damage, no block damage or fires. Nobody near the fight can die: a fireball that would take a player's last heart knocks them out to the knockout spot (half a heart, regeneration there while the fight runs, out of the boss loot, keeps earned rewards).
 - Loot is shared out by damage dealt, with a base reward for everyone who hit it.
 - Time limit. If time runs out the boss despawns and players still get rewards for the damage they did.
 - Per-pixel color effect is on hold (needs a client side). Revisit only if someone asks on Discord or GitHub.
@@ -127,7 +131,7 @@ All optional. Each is skipped when its mod isn't installed.
 | Elements: Nexus | Holograms (through its `/holo` commands) |
 | Elements: Economy / Elements: Vault | Coin rewards |
 | Codex: Title Scrolls | Title rewards |
-| Elements: Claims | Nothing spawns inside claims |
+| Elements: Claims | Piñata llamas never spawn inside claims |
 | Modded Votifier | Vote source (callback wrap) |
 | Votifier for NeoForge | Vote source (`VotifierEvent`) |
 | Open Parties and Claims | Claim check (`OpenPACServerAPI` claims manager) |
@@ -161,6 +165,7 @@ Permission nodes use the mod id as their prefix (NeoForge requires it).
 | `/voteparty sethologram <top\|meter>` / `removehologram <top\|meter>` | `codex_vote_party.admin.sethologram` | op 2 |
 | `/voteparty fakevote <player> [site]` | `codex_vote_party.admin.fakevote` | op 2 |
 | `/voteparty setup [pool]` | `codex_vote_party.admin.setup` | op 3 |
+| `/voteparty additem <pool> [rarity]` | `codex_vote_party.admin.setup` | op 3 |
 | `/voteparty history [player]` | `codex_vote_party.admin.history` | op 2 |
 | `/voteparty cleanup <reason>` | `codex_vote_party.admin.cleanup` | op 3 |
 | `/voteparty reload` | `codex_vote_party.admin.reload` | op 3 |
@@ -180,6 +185,8 @@ Staff start with no style shows clickable choices (ready styles, Auto, Random, P
 - `sites.toml` - vote sites.
 - `messages.toml` - every message players see.
 - `detected.toml` - auto-detection results.
+- A TOML file with a mistake in it isn't thrown away: each broken line is skipped and logged with its line number, and every other line in that file is used.
+- On every start and reload, settings and messages added in a newer version are added to `settings.toml`, `messages.toml` and the style files that already exist, each with the comment above it, at the end of its section. Existing lines are never changed. Renamed settings (`scale`/`height` → `size`) aren't added when the old name is there.
 
 Data: `world/data/codex_vote_party/` (meter, raffle count, claims, top voters, streaks).
 
@@ -187,3 +194,14 @@ Data: `world/data/codex_vote_party/` (meter, raffle count, claims, top voters, s
 
 - Buff style
 - Gift style
+
+## Strike rewards
+
+- Every hit on a Piñata llama or the Boss gives the player a strike reward item straight to their inventory (dropped at their feet when it's full).
+- Switches: `pinata_strike_reward` and `boss_strike_reward` in `features.toml`. Item, name and amount: `[strike_reward]` in `settings.toml`. Any item id works (vanilla or modded); the default is an amethyst shard named Crystal Shard, 1 per hit.
+- The items carry a mod flag so they don't stack with plain items and can be checked for later.
+
+## Custom items
+
+- `/voteparty additem <pool> [rarity]` saves an exact copy of the held item (every component, modded ones included) as a `stack` entry, amount = the held stack size.
+- `{ "type": "loot", "table": "<namespace:path>" }` rolls a loot table (datapack, mod or vanilla) with a chest context and gives each item that comes out as a normal reward item (claims, Vault spin, Drop, Piñata all apply). A missing table is logged and gives nothing.
