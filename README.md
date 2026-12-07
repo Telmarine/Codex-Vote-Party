@@ -17,8 +17,6 @@ Every jar has the same features, configs and commands. Grab the one for your Min
 | 26.2.x | `codex_vote_party-<version>-26.2.jar` |
 | 26.3.x | `codex_vote_party-<version>-26.3.jar` |
 
-1.21.2 isn't supported (NeoForge only had beta builds for it).
-
 ## Where votes come from
 
 - **Modded Votifier**: Vote Party listens to every vote it gets, online or offline, and counts it on the meter right away. Votifier keeps handing out its own per-vote rewards exactly as before.
