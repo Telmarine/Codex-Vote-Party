@@ -73,12 +73,28 @@ public final class PartyItems {
     /** Puts a strike reward in the player's inventory, or at their feet when it's full. */
     @SuppressWarnings("resource")
     public static void giveStrike(net.minecraft.server.level.ServerPlayer p) {
+        if (com.tac5studios.codexvoteparty.config.Features.on(com.tac5studios.codexvoteparty.config.Features.Switch.CURRENCY)
+                && Configs.settings().currencyStrikes) {
+            // Premium currency: the strike goes into the balance instead
+            int amount = Configs.settings().strikeAmount;
+            com.tac5studios.codexvoteparty.data.Shards.add(p.getUUID(), amount);
+            if (!Configs.message("shards_strike").isBlank()) {
+                p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(
+                        Msg.text("shards_strike", "amount", amount, "currency",
+                                amount == 1 ? Configs.settings().currencyNameOne : Configs.settings().currencyName)));
+            }
+            return;
+        }
         ItemStack s = strike();
         if (!p.getInventory().add(s) && !s.isEmpty()) {
             net.minecraft.world.entity.item.ItemEntity drop = new net.minecraft.world.entity.item.ItemEntity(V.C.level(p), p.getX(), p.getY(), p.getZ(), s);
             drop.setNoPickUpDelay();
             V.C.level(p).addFreshEntity(drop);
         }
+    }
+
+    public static boolean isStrike(ItemStack stack) {
+        return !stack.isEmpty() && V.C.flag(stack, STRIKE);
     }
 
     public static boolean isKey(ItemStack stack) {

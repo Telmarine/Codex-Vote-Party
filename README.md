@@ -39,10 +39,10 @@ Every style has its own switch in `features.toml`, its own file in `config/codex
 | --- | --- |
 | Gift | Every player gets a Present. Right-click it to open a 9-slot window of rewards. It's used up once it's empty, and can be stored or traded before that. |
 | Drop | Items rain down around each player wherever they are, no teleport needed. Each player only sees and picks up their own. Anything that hasn't fallen when the rain ends goes straight to their inventory. |
-| Piñata | Llamas, each wearing a different carpet, wander the piñata spot. One llama per 5 players at the spot (up to 5), each with 50 health per player (hard cap 1000), twice normal size and 25% faster with a rainbow glow and sparkles like the Boss (`rainbow_glow`), all set in `styles/pinata.toml` (size, speed, knockback and health are at the top). Hitting one knocks out loot only you can see, with a final burst when it breaks. Each llama has its own health bar at the top of the screen, named after its carpet color. A broken llama swells up like a creeper about to blow, then pops like a party balloon with confetti. They don't spit, can't be ridden, and only players can hurt them. |
+| Piñata | Llamas, each wearing a different carpet, wander the piñata spot. One llama per 5 players at the spot (up to 5), each with 50 health per player (hard cap 1000), twice normal size and 25% faster with a rainbow glow and sparkles like the Boss (`rainbow_glow`), all set in `styles/pinata.toml` (size, speed, knockback, health and protection are at the top). Hitting one knocks out loot only you can see, with a final burst when it breaks. Each llama has its own health bar at the top of the screen, named after its carpet color. A broken llama swells up like a creeper about to blow, then pops like a party balloon with confetti. They don't spit, can't be ridden, and only players can hurt them. |
 | Vault | Every player gets Party Keys. Each key opens the party Vault block once for one item from a 16-item pool: items cycle above the Vault, slow down and land on the reward. A hologram over the Vault shows "Party Vault" (`hologram` in `styles/vault.toml`, one line of text per entry). Keys can be traded or sold, and a normal trial key never opens it. |
 | Buff | Potion effects for everyone online, wherever they are. |
-| Boss | An 8-block-tall charged creeper (a cow on Peaceful) with a rainbow glow and sparkles. It never explodes and its blasts only knock players back, but it throws ghast fireballs at up to 5 random players every 3 seconds (normal damage, no block damage). A fireball that would take a player's last heart knocks them out instead: they go to the knockout spot with half a heart, keep what they earned, and are out of the boss loot. Loot is shared out by damage dealt among the players still in. A health bar at the top of the screen shows the boss's health. When it's beaten it swells up like a creeper about to blow, pops like a party balloon with confetti, and a few fireworks go off. Its size, speed, knockback and health are set at the top of `styles/boss.toml`. |
+| Boss | An 8-block-tall charged creeper (a cow on Peaceful) with a rainbow glow and sparkles. It never explodes and its blasts only knock players back, but it throws ghast fireballs at up to 5 random players every 3 seconds (normal damage, no block damage). A fireball that would take a player's last heart knocks them out instead: they go to the knockout spot with half a heart, keep what they earned, and are out of the boss loot. Loot is shared out by damage dealt among the players still in. A health bar at the top of the screen shows the boss's health. When it's beaten it swells up like a creeper about to blow, pops like a party balloon with confetti, and a few fireworks go off. Its size, speed, knockback, health and protection (less damage from hits) are set at the top of `styles/boss.toml`, plus more than one boss at once: a fixed number, or one per so many players. |
 | Raffle | Every vote since the last raffle is one entry, however many parties ran in between. Winners are drawn, then the entries are cleared. |
 
 ## Countdown and teleport
@@ -50,7 +50,7 @@ Every style has its own switch in `features.toml`, its own file in `config/codex
 - Each style's countdown is set in its style file (60 seconds when a file doesn't set one).
 - Staff set a spot per style with `/voteparty setspot <style>` (Piñata, Vault, Boss). For Vault this also places the Vault block.
 - `/voteparty setspot hub` sets a central hub, for when one party area is shared by several styles. With a hub set, Join sends players to the hub for every party. Each style still runs at its own spot, and the Piñata or Boss runs at the hub when it has no spot of its own. The Vault always needs its own spot for its block. `use_hub = false` in `settings.toml` ignores the hub.
-- `/voteparty setspot knockout` sets where knocked out Boss fighters go. While the Boss runs it's a restoration area: players near it get their hearts back fast (`restore_radius` and `restore_level` in `styles/boss.toml`).
+- `/voteparty setspot knockout` sets where knocked out Boss fighters go. While the Boss runs it's a restoration area: players near it get their hearts back fast (`restore_radius` and `restore_level` in `styles/boss.toml`), and knocked out players can't walk back into the fight until it's over (`hold` and `hold_radius`).
 - During the countdown players get a clickable Join message, or use `/voteparty join`. `warmup_seconds` in `settings.toml` (0 = right away), with cancel on move/damage as their own settings.
 - Players stay at the party spot when it ends, so they can pick up loot and leave on their own. `return_after = true` in a style's file (Piñata, Vault, Boss) sends players who used Join back to where they were instead.
 
@@ -69,6 +69,7 @@ One file per pool in `config/codex_vote_party/rewards/`:
     { "type": "item", "item": "minecraft:diamond", "min": 1, "max": 3, "rarity": "rare" },
     { "type": "command", "command": "give {player} minecraft:cake", "rarity": "common" },
     { "type": "coins", "amount": 100, "rarity": "uncommon" },
+    { "type": "shards", "min": 5, "max": 20, "rarity": "rare" },
     { "type": "title", "title": "lucky", "rarity": "epic" },
     { "type": "loot", "table": "mypack:items/fire_sword", "rarity": "epic" }
   ]
@@ -77,7 +78,7 @@ One file per pool in `config/codex_vote_party/rewards/`:
 
 - `item` takes the same syntax as `/give`, components included.
 - `command` runs from the console; `{player}` and `{uuid}` are filled in. Crate keys from any crate mod work this way.
-- `coins` go through Elements: Vault. `title` gives a Codex: Title Scrolls scroll.
+- `coins` go through Elements: Vault. `shards` adds to the premium currency balance (min/max is the amount). `title` gives a Codex: Title Scrolls scroll.
 - `loot` rolls a loot table from any datapack or mod (or vanilla, e.g. `minecraft:chests/end_city_treasure`) and gives what comes out as normal reward items. This is the way to hand out a datapack's own custom items, with the pack's own random enchantments and rolls.
 - `stack` is an exact copy of an item, written by `/voteparty additem`.
 
@@ -104,6 +105,27 @@ amount = 1
 
 The default is an amethyst shard named Crystal Shard. Each style has its own on/off switch in `features.toml` (`pinata_strike_reward`, `boss_strike_reward`). Strike rewards are marked by the mod, so they don't stack with plain items of the same kind and can be used as their own currency.
 
+### Premium currency
+
+Turn on `premium_currency` in `features.toml` (restart) for a balance each player keeps, Crystal Shards by default:
+
+- Strike rewards stay items by default. `strikes = true` under `[currency]` puts them straight into the balance instead (the amount per hit is still `[strike_reward] amount`). A line above the hotbar shows each one (`shards_strike` in `messages.toml`, empty turns it off).
+- Reward pools can hand it out with `"type": "shards"`.
+- `/shards` shows the balance. `/shards deposit` turns strike reward items in the inventory into balance (`deposit` under `[currency]`).
+- With Elements: Vault installed it's registered as the currency `codex_vote_party:shards`, so economy shops can charge it.
+
+```toml
+[currency]
+name = "Crystal Shards"
+name_one = "Crystal Shard"
+color = "&d"
+symbol = ""
+strikes = false
+deposit = true
+```
+
+Balances are saved in `world/data/codex_vote_party/shards.json`.
+
 ### Reward setup
 
 At start the mod looks through every installed mod for items that look like rewards (keys, coins, tokens, vouchers, scrolls, tickets...) and lists them in `detected.toml`. To list a mod the scan misses, add its mod id to `detect_mods` in `settings.toml` (every item from that mod shows), or add words to `detect_words` (e.g. `"gem"`). The setup menu also lists top tier vanilla items (netherite, diamonds, elytra, totems, enchanted golden apples, nether stars and more), set by `vanilla_items` in `settings.toml`. Owners get a login message with a button: pick a pool in chat, then click items in the chest menu to add them (they glow once they're in) or take them out.
@@ -125,6 +147,9 @@ Holograms use Elements: Nexus holograms when Nexus is installed, and plain text 
 | `/voteparty claim` | `codex_vote_party.claim` | everyone |
 | `/voteparty join` | `codex_vote_party.join` | everyone |
 | `/voteparty top` | `codex_vote_party.top` | everyone |
+| `/shards` | `codex_vote_party.shards` | everyone |
+| `/shards deposit` | `codex_vote_party.shards.deposit` | everyone |
+| `/voteparty shards check <player>` / `give\|take\|set <player> <amount>` | `codex_vote_party.admin.shards` | OP 2 |
 | `/voteparty start [style\|auto\|random\|vote]` | `codex_vote_party.admin.start` | OP 2 |
 | `/voteparty switch <style>` | `codex_vote_party.admin.start` | OP 2 |
 | `/voteparty countdown <seconds>` | `codex_vote_party.admin.start` | OP 2 |
@@ -167,7 +192,7 @@ The full staff guide, covering what every command does at each step of a party, 
 `config/codex_vote_party/`
 
 - `features.toml`: every on/off switch, plus the overlap guard and `force_on`. Only this file needs a restart.
-- `settings.toml`: meter, milestones, countdown, teleport, pick mode, rarities, Present and Party Key items, streaks, top voters, fireworks show, built-in listener.
+- `settings.toml`: meter, milestones, countdown, teleport, pick mode, rarities, Present and Party Key items, premium currency, streaks, top voters, fireworks show, built-in listener.
 - `styles/<style>.toml`: countdown and settings per style.
 - `rewards/<pool>.json`: reward pools.
 - `sites.toml`: vote sites for `/vote`.
@@ -182,7 +207,7 @@ All optional. Each is skipped when its mod isn't installed.
 
 - Hooks into Codex: Fireworks (a show when a party starts, `fireworks.show` in `settings.toml`)
 - Hooks into Elements: Nexus (holograms)
-- Hooks into Elements: Vault (coin rewards)
+- Hooks into Elements: Vault (coin rewards, and the premium currency as a Vault currency)
 - Hooks into Codex: Title Scrolls (title rewards)
 - Hooks into Modded Votifier and Votifier for NeoForge (votes)
 - Hooks into Elements: Claims, Open Parties and Claims and FTB Chunks (Piñata llamas never spawn inside claims, unless the party spot itself is in one; party loot is never blocked by claim protection)

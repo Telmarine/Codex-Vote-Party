@@ -55,7 +55,23 @@ public final class BossRun implements StyleRun {
 
     private final RandomSource rnd = RandomSource.create();
     private final Map<UUID, Float> damage = new HashMap<>();
-    private Mob boss;
+    /** One fighter per boss: the mob, its health bar and its balloon pop. */
+    private static final class Fighter {
+        Mob mob;
+        FightBar bar;
+        int popTick = -1;
+        double popScale = 1;
+
+        Fighter(Mob mob) {
+            this.mob = mob;
+        }
+
+        boolean popping() {
+            return popTick >= 0;
+        }
+    }
+
+    private final List<Fighter> bosses = new java.util.ArrayList<>();
     private ServerLevel level;
     private Vec3 home;
     private int ticks, timeLimit, blastEvery, colorEvery, colorIndex, baseRolls, bonusRolls, protectRadius;
@@ -63,17 +79,17 @@ public final class BossRun implements StyleRun {
     /** Knockout: a lethal fireball sends the player to the knockout spot, out of the boss loot. */
     private boolean knockout;
     private int restoreRadius, restoreLevel;
+    // Knocked out players stay in the knockout area until the fight ends
+    private boolean hold;
+    private double holdRadius;
     private final java.util.Set<UUID> knockedOut = new java.util.HashSet<>();
     public static final String KNOCKOUT_SPOT = "knockout";
     private final java.util.List<LargeFireball> fireballs = new java.util.ArrayList<>();
     private int thrown;
     private double blastRadius, blastStrength;
     private boolean ended;
-    // Balloon pop when beaten: ticks since the killing hit (-1 = not popping)
-    private int popTick = -1, popFireworks;
-    private double popScale = 1;
+    private int popFireworks;
     private boolean popOn = true;
-    private FightBar bar;
     private String barName = "boss_bar_creeper";
 
     public static BossRun active() {
@@ -100,57 +116,70 @@ public final class BossRun implements StyleRun {
         popFireworks = Math.max(0, Math.min(10, t.getInt("fireworks", 3)));
         restoreRadius = Math.max(1, t.getInt("restore_radius", 8));
         restoreLevel = Math.max(1, Math.min(10, t.getInt("restore_level", 5)));
+        hold = t.getBool("hold", true);
+        holdRadius = Math.max(2, t.getDouble("hold_radius", 8));
         PartyData.Spot spot = PartyManager.spot(Style.BOSS);
         level = PartyUtil.spotLevel(server, spot);
         if (level == null) return;
         home = PartyUtil.spotPos(spot);
         // Peaceful removes every hostile mob, so the boss is a cow there
         boolean cow = level.getDifficulty() == Difficulty.PEACEFUL;
-        if (cow) {
-            boss = V.C.create(EntityType.COW, level);
-        } else {
-            boss = V.C.create(EntityType.CREEPER, level);
+        // How many bosses: a fixed number, or one more for every players_per_boss players near the fight
+        int count = Math.max(1, t.getInt("bosses", 1));
+        int perBoss = Math.max(0, t.getInt("players_per_boss", 0));
+        if (perBoss > 0) {
+            int players = Math.max(1, PartyUtil.near(level, home, protectRadius).size());
+            count = (players + perBoss - 1) / perBoss;
         }
-        if (boss == null) return;
-        V.C.moveTo(boss, spot.x, spot.y, spot.z, spot.yaw, 0f);
-        java.util.Objects.requireNonNull(boss.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(health);
-        boss.setHealth((float) health);
-        // size: how tall the boss is in blocks (0 = normal size); "height" is the older name
-        double height = Math.max(0, t.getDouble("size", t.getDouble("height", 8)));
-        var scale = boss.getAttribute(Attributes.SCALE);
-        if (height > 0 && scale != null && boss.getBbHeight() > 0) {
-            scale.setBaseValue(Math.max(0.0625, Math.min(16, height / boss.getBbHeight())));
-        }
-        // speed: walking speed compared to normal (1 = normal)
-        var speedAttr = boss.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (speedAttr != null) speedAttr.setBaseValue(speedAttr.getBaseValue() * Math.max(0.1, Math.min(5, t.getDouble("speed", 1))));
-        // knockback: how far a hit pushes it (1 = normal, 0 = not at all)
-        var kbAttr = boss.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
-        if (kbAttr != null) kbAttr.setBaseValue(1 - Math.max(0, Math.min(1, t.getDouble("knockback", 1))));
-        if (boss instanceof Creeper creeper) {
-            V.C.powerCreeper(creeper);
-            creeper.goalSelector.removeAllGoals(g -> g instanceof SwellGoal);
-        }
-        boss.setPersistenceRequired();
-        boss.setGlowingTag(true);
-        boss.addTag(TAG);
-        boss.setCustomName(Msg.plain(cow ? "&d&lParty Cow" : "&d&lParty Creeper"));
-        boss.setCustomNameVisible(true);
-        if (boss instanceof PathfinderMob pm) V.C.restrictTo(pm, PartyUtil.spotBlock(spot), Math.max(6, protectRadius / 3));
+        count = Math.max(1, Math.min(Math.max(1, Math.min(10, t.getInt("max_bosses", 3))), count));
+        boolean barOn = t.getBool("boss_bar", true);
+        String barColor = t.getString("boss_bar_color", "red");
+        int barRange = t.getInt("boss_bar_range", 64);
+        barName = cow ? "boss_bar_cow" : "boss_bar_creeper";
         active = this;
-        level.addFreshEntity(boss);
-        Scoreboard sb = server.getScoreboard();
-        for (int i = 0; i < RAINBOW.length; i++) {
-            PlayerTeam team = sb.getPlayerTeam(teamName(i));
-            if (team == null) team = sb.addPlayerTeam(teamName(i));
-            team.setColor(RAINBOW[i]);
+        ensureTeams(server);
+        for (int n = 0; n < count; n++) {
+            PathfinderMob boss = cow ? V.C.create(EntityType.COW, level) : V.C.create(EntityType.CREEPER, level);
+            if (boss == null) continue;
+            // The first boss stands on the spot, the others in a ring around it
+            double angle = Math.PI * 2 * n / count, ring = n == 0 && count == 1 ? 0 : 6;
+            double bx = spot.x + Math.cos(angle) * ring, bz = spot.z + Math.sin(angle) * ring;
+            V.C.moveTo(boss, bx, spot.y, bz, spot.yaw, 0f);
+            java.util.Objects.requireNonNull(boss.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(health);
+            boss.setHealth((float) health);
+            // size: how tall the boss is in blocks (0 = normal size); "height" is the older name
+            double height = Math.max(0, t.getDouble("size", t.getDouble("height", 8)));
+            var scale = boss.getAttribute(Attributes.SCALE);
+            if (height > 0 && scale != null && boss.getBbHeight() > 0) {
+                scale.setBaseValue(Math.max(0.0625, Math.min(16, height / boss.getBbHeight())));
+            }
+            // speed: walking speed compared to normal (1 = normal)
+            var speedAttr = boss.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (speedAttr != null) speedAttr.setBaseValue(speedAttr.getBaseValue() * Math.max(0.1, Math.min(5, t.getDouble("speed", 1))));
+            // knockback: how far a hit pushes it (1 = normal, 0 = not at all)
+            var kbAttr = boss.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
+            if (kbAttr != null) kbAttr.setBaseValue(1 - Math.max(0, Math.min(1, t.getDouble("knockback", 1))));
+            if (boss instanceof Creeper creeper) {
+                V.C.powerCreeper(creeper);
+                creeper.goalSelector.removeAllGoals(g -> g instanceof SwellGoal);
+            }
+            boss.setPersistenceRequired();
+            boss.setGlowingTag(true);
+            boss.addTag(TAG);
+            boss.setCustomName(Msg.plain(cow ? "&d&lParty Cow" : "&d&lParty Creeper"));
+            boss.setCustomNameVisible(true);
+            V.C.restrictTo(boss, PartyUtil.spotBlock(spot), Math.max(6, protectRadius / 3));
+            Fighter f = new Fighter(boss);
+            if (barOn) f.bar = new FightBar(barColor, net.minecraft.world.BossEvent.BossBarColor.RED, barRange);
+            bosses.add(f);
+            level.addFreshEntity(boss);
+            paint(server, boss, n * 2);
         }
-        PlayerTeam first = sb.getPlayerTeam(teamName(0));
-        if (first != null) sb.addPlayerToTeam(boss.getScoreboardName(), first);
-        if (t.getBool("boss_bar", true)) {
-            bar = new FightBar(t.getString("boss_bar_color", "red"), net.minecraft.world.BossEvent.BossBarColor.RED, t.getInt("boss_bar_range", 64));
-            barName = cow ? "boss_bar_cow" : "boss_bar_creeper";
+        if (bosses.isEmpty()) {
+            active = null;
+            return;
         }
+        com.tac5studios.codexvoteparty.data.History.log("boss: " + bosses.size() + " boss(es), " + (int) health + " health each");
         Msg.broadcast(server, "boss_spawn");
     }
 
@@ -158,14 +187,25 @@ public final class BossRun implements StyleRun {
         return "cvp_rainbow_" + i;
     }
 
-    public boolean isBoss(Entity e) {
-        return e == boss;
+    private Fighter fighter(Entity e) {
+        for (Fighter f : bosses) if (f.mob == e || f.mob.getUUID().equals(e.getUUID())) return f;
+        return null;
     }
 
-    /** The boss joining the world (spawned, or its chunk loaded again). */
+    public boolean isBoss(Entity e) {
+        return fighter(e) != null;
+    }
+
+    /** How many bosses are in this fight right now. */
+    public int bossCount() {
+        return bosses.size();
+    }
+
+    /** A boss joining the world (spawned, or its chunk loaded again). */
     public boolean adopt(net.minecraft.world.entity.Entity e) {
-        if (boss == null || !boss.getUUID().equals(e.getUUID())) return false;
-        if (e instanceof Mob m) boss = m;
+        Fighter f = fighter(e);
+        if (f == null) return false;
+        if (e instanceof Mob m) f.mob = m;
         return true;
     }
 
@@ -252,6 +292,24 @@ public final class BossRun implements StyleRun {
         return knockedOut.contains(player);
     }
 
+    /** Knocked out players who wander more than hold_radius from the knockout spot are put back on it. */
+    @SuppressWarnings("resource")
+    private void holdKnockedOut(MinecraftServer server) {
+        if (knockedOut.isEmpty()) return;
+        PartyData.Spot spot = PartyData.get().spots.get(KNOCKOUT_SPOT);
+        ServerLevel to = spot == null ? null : PartyUtil.spotLevel(server, spot);
+        if (to == null) return;
+        Vec3 at = PartyUtil.spotPos(spot);
+        for (UUID id : knockedOut) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p == null || !p.isAlive() || p.isSpectator()) continue;
+            if (V.C.level(p) == to && p.position().distanceToSqr(at) <= holdRadius * holdRadius) continue;
+            if (p.isPassenger()) p.stopRiding();
+            V.C.teleport(p, to, spot.x, spot.y, spot.z, p.getYRot(), p.getXRot());
+            Msg.send(p, "boss_knockout_hold");
+        }
+    }
+
     /** Players at the knockout spot get their hearts back fast while the fight runs. */
     private void restore(MinecraftServer server) {
         PartyData.Spot spot = PartyData.get().spots.get(KNOCKOUT_SPOT);
@@ -274,36 +332,34 @@ public final class BossRun implements StyleRun {
 
     @Override
     public boolean tick(MinecraftServer server) {
-        if (level == null || boss == null) return true;
+        if (level == null || bosses.isEmpty()) return true;
         if (ended) return true;
         ticks++;
-        if (boss.isRemoved() && (boss.getRemovalReason() == null || !boss.getRemovalReason().shouldDestroy())) {
-            // Chunk unloaded: the fight waits (and the clock keeps running)
-            if (ticks >= timeLimit) {
-                Msg.broadcast(server, "boss_timeout");
-                reward(server);
-                stop(server);
-                return true;
+        // A boss is gone for good when it's dead or destroyed; one in an unloaded chunk still counts and waits
+        bosses.removeIf(f -> {
+            if (f.popping()) return false;
+            boolean gone = f.mob.isDeadOrDying() || (f.mob.isRemoved() && f.mob.getRemovalReason() != null && f.mob.getRemovalReason().shouldDestroy());
+            if (gone && f.bar != null) f.bar.remove();
+            return gone;
+        });
+        Vec3 lastPop = null;
+        var it = bosses.iterator();
+        while (it.hasNext()) {
+            Fighter f = it.next();
+            if (!f.popping() || f.mob.isRemoved()) continue;
+            f.popTick++;
+            PopFx.swell(level, f.mob, f.popTick, f.popScale);
+            if (f.bar != null) f.bar.update(server, level, f.mob.position(), Msg.text(barName), 0f);
+            if (f.popTick >= PopFx.POP_TICKS) {
+                lastPop = f.mob.position();
+                PopFx.pop(level, f.mob);
+                f.mob.discard();
+                if (f.bar != null) f.bar.remove();
+                it.remove();
             }
-            return false;
         }
-        if (popTick >= 0) {
-            popTick++;
-            PopFx.swell(level, boss, popTick, popScale);
-            if (bar != null) bar.update(server, level, home, Msg.text(barName), 0f);
-            if (popTick >= PopFx.POP_TICKS) {
-                Vec3 at = boss.position();
-                PopFx.pop(level, boss);
-                boss.discard();
-                if (popFireworks > 0) PopFx.fireworks(level, at, popFireworks);
-                Msg.broadcast(server, "boss_defeated");
-                reward(server);
-                cleanup(server);
-                return true;
-            }
-            return false;
-        }
-        if (boss.isDeadOrDying() || boss.isRemoved()) {
+        if (bosses.isEmpty()) {
+            if (lastPop != null && popFireworks > 0) PopFx.fireworks(level, lastPop, popFireworks);
             Msg.broadcast(server, "boss_defeated");
             reward(server);
             cleanup(server);
@@ -315,34 +371,29 @@ public final class BossRun implements StyleRun {
             stop(server);
             return true;
         }
-        if (bar != null && ticks % 5 == 0) {
-            bar.update(server, level, home, Msg.text(barName), boss.getHealth() / Math.max(1f, boss.getMaxHealth()));
-        }
-        if (boss instanceof Creeper creeper) creeper.setSwellDir(-1);
-        if (ticks % colorEvery == 0) {
-            colorIndex = (colorIndex + 1) % RAINBOW.length;
-            Scoreboard sb = server.getScoreboard();
-            PlayerTeam team = sb.getPlayerTeam(teamName(colorIndex));
-            if (team != null) sb.addPlayerToTeam(boss.getScoreboardName(), team);
-        }
-        if (ticks % 2 == 0) {
-            for (int i = 0; i < 3; i++) {
-                int color = SPARKLES[rnd.nextInt(SPARKLES.length)];
-                V.C.particles(level, V.C.dust(color, 1.2f), boss.getX() + (rnd.nextDouble() - 0.5) * 1.4,
-                        boss.getY() + rnd.nextDouble() * 1.9, boss.getZ() + (rnd.nextDouble() - 0.5) * 1.4, 1, 0, 0, 0, 0);
+        boolean colorTick = ticks % colorEvery == 0;
+        if (colorTick) colorIndex = (colorIndex + 1) % RAINBOW.length;
+        for (int n = 0; n < bosses.size(); n++) {
+            Fighter f = bosses.get(n);
+            Mob boss = f.mob;
+            // Chunk unloaded: this boss waits (and the clock keeps running)
+            if (boss.isRemoved() || f.popping()) continue;
+            if (f.bar != null && ticks % 5 == 0) {
+                f.bar.update(server, level, home, Msg.text(barName), boss.getHealth() / Math.max(1f, boss.getMaxHealth()));
             }
-            if (ticks % 10 == 0) {
-                V.C.particles(level, ParticleTypes.END_ROD, boss.getX(), boss.getY() + 1, boss.getZ(), 4, 0.5, 0.8, 0.5, 0.02);
-            }
+            if (boss instanceof Creeper creeper) creeper.setSwellDir(-1);
+            if (colorTick) paint(server, boss, colorIndex + n * 2);
+            sparkle(level, rnd, boss, ticks);
         }
-        if (ticks % blastEvery == 0) blast();
+        if (ticks % blastEvery == 0) for (Fighter f : bosses) if (!f.mob.isRemoved() && !f.popping()) blast(f.mob);
         if (fireballEvery > 0 && ticks % fireballEvery == 0) fireballs();
         if (ticks % 20 == 0) restore(server);
+        if (hold && ticks % 5 == 0) holdKnockedOut(server);
         return false;
     }
 
     /** A harmless blast: knockback and a show, no damage, no block damage. */
-    private void blast() {
+    private void blast(Mob boss) {
         Vec3 c = boss.position();
         V.C.playSound(level, c.x, c.y, c.z, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, SoundSource.HOSTILE, 2f, 0.7f);
         V.C.particles(level, ParticleTypes.EXPLOSION, c.x, c.y + 1, c.z, 3, 1, 0.5, 1, 0);
@@ -368,6 +419,11 @@ public final class BossRun implements StyleRun {
             if (!p.isSpectator() && !p.isCreative() && p.isAlive()) near.add(p);
         }
         java.util.Collections.shuffle(near, new java.util.Random(rnd.nextLong()));
+        List<Mob> throwers = new java.util.ArrayList<>();
+        for (Fighter f : bosses) if (!f.mob.isRemoved() && !f.popping()) throwers.add(f.mob);
+        if (throwers.isEmpty()) return;
+        // Each throw comes from one of the bosses still standing
+        Mob boss = throwers.get(rnd.nextInt(throwers.size()));
         Vec3 from = new Vec3(boss.getX(), boss.getY() + boss.getBbHeight() * 0.75, boss.getZ());
         for (int i = 0; i < Math.min(fireballTargets, near.size()); i++) {
             ServerPlayer p = near.get(i);
@@ -402,27 +458,43 @@ public final class BossRun implements StyleRun {
     }
 
     /**
-     * A player landed the killing hit: instead of falling over, the boss swells up like a creeper about to blow and
+     * A player landed the killing hit on a boss: instead of falling over, it swells up like a creeper about to blow and
      * pops like a party balloon. False when pop is off in boss.toml (it just dies).
      */
-    public boolean startPop() {
-        if (!popOn || boss == null || level == null) return false;
-        if (popTick >= 0) return true;
-        popTick = 0;
-        popScale = PopFx.start(level, boss);
-        for (LargeFireball f : fireballs) if (!f.isRemoved()) f.discard();
-        fireballs.clear();
+    public boolean startPop(Entity e) {
+        Fighter f = fighter(e);
+        if (!popOn || f == null || level == null) return false;
+        if (f.popping()) return true;
+        f.popTick = 0;
+        f.popScale = PopFx.start(level, f.mob);
+        // The last boss standing: clear the fireballs still in the air
+        boolean last = true;
+        for (Fighter o : bosses) {
+            if (o != f && !o.popping()) {
+                last = false;
+                break;
+            }
+        }
+        if (last) {
+            for (LargeFireball fb : fireballs) if (!fb.isRemoved()) fb.discard();
+            fireballs.clear();
+        }
         return true;
     }
 
     /** True while this fight's health bar is showing to the player. */
     public boolean barShows(ServerPlayer p) {
-        return bar != null && bar.shows(p);
+        for (Fighter f : bosses) if (f.bar != null && f.bar.shows(p)) return true;
+        return false;
+    }
+
+    /** Damage protection from players, 4% per level (like the Protection enchantment), up to 80%. */
+    public static double protection() {
+        return Math.max(0, Math.min(20, Configs.style(Style.BOSS).getInt("protection", 0))) * 0.04;
     }
 
     private void cleanup(MinecraftServer server) {
-        if (bar != null) bar.remove();
-        bar = null;
+        for (Fighter f : bosses) if (f.bar != null) f.bar.remove();
         // The Piñata uses the same glow teams; leave them while it's still running
         if (PinataRun.active() == null) clearTeams(server);
         active = null;
@@ -436,7 +508,11 @@ public final class BossRun implements StyleRun {
 
     @Override
     public void stop(MinecraftServer server) {
-        if (boss != null && !boss.isRemoved()) boss.discard();
+        for (Fighter f : bosses) if (!f.mob.isRemoved()) f.mob.discard();
+        bosses.forEach(f -> {
+            if (f.bar != null) f.bar.remove();
+        });
+        bosses.clear();
         for (LargeFireball f : fireballs) if (!f.isRemoved()) f.discard();
         fireballs.clear();
         cleanup(server);

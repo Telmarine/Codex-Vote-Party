@@ -84,7 +84,15 @@ public final class PartyEvents {
         }
         if (target.getTags().contains(PinataRun.TAG) || target.getTags().contains(BossRun.TAG)) {
             // Only players can hurt the party mobs (/kill and the void still work)
-            if (!(attacker instanceof ServerPlayer) && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) e.setCanceled(true);
+            if (!(attacker instanceof ServerPlayer) && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+                e.setCanceled(true);
+                return;
+            }
+            // Protection (pinata.toml / boss.toml): less damage from players' hits
+            if (attacker instanceof ServerPlayer) {
+                double protection = target.getTags().contains(BossRun.TAG) ? BossRun.protection() : PinataRun.protection();
+                if (protection > 0) e.setAmount((float) (e.getAmount() * (1 - protection)));
+            }
             return;
         }
         if (target instanceof ServerPlayer p) {
@@ -150,7 +158,7 @@ public final class PartyEvents {
             if (run != null && l.getServer() != null) run.onBreak(l, l.getServer());
         } else if (e.getEntity().getTags().contains(BossRun.TAG)) {
             BossRun run = BossRun.active();
-            if (run != null && byPlayer && run.isBoss(e.getEntity()) && run.startPop()) e.setCanceled(true);
+            if (run != null && byPlayer && run.isBoss(e.getEntity()) && run.startPop(e.getEntity())) e.setCanceled(true);
         }
     }
 

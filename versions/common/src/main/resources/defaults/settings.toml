@@ -101,6 +101,20 @@ size = 10
 prize_spots = 3
 header = "&6&lTop Voters &7- &e{month}"
 
+[currency]
+# Premium currency, a balance for each player (premium_currency switch in features.toml).
+# With Elements: Vault installed it shows up as a currency economy shops can charge.
+name = "Crystal Shards"
+name_one = "Crystal Shard"
+color = "&d"
+# Short symbol for economy mods that show one. Empty = none.
+symbol = ""
+# Strike rewards go straight into the balance instead of the inventory (amount from [strike_reward]).
+# Off: players get the items, can trade them, and put them in with /shards deposit.
+strikes = false
+# /shards deposit turns strike reward items in a player's inventory into balance.
+deposit = true
+
 [fireworks]
 # Codex: Fireworks show to start when a party begins. Empty = none.
 show = ""

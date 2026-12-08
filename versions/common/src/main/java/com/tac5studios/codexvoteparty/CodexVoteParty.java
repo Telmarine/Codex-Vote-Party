@@ -33,6 +33,7 @@ public final class CodexVoteParty {
         NeoForge.EVENT_BUS.addListener(CodexVoteParty::onStarted);
         NeoForge.EVENT_BUS.addListener(CodexVoteParty::onStopping);
         NeoForge.EVENT_BUS.addListener(CodexVoteParty::onTick);
+        if (net.neoforged.fml.ModList.get().isLoaded("elements_vault")) com.tac5studios.codexvoteparty.hooks.ShardCurrency.listen();
     }
 
     public static MinecraftServer server() {
@@ -58,6 +59,7 @@ public final class CodexVoteParty {
         PartyManager.shutdown();
         com.tac5studios.codexvoteparty.party.VaultFx.finishAll(e.getServer());
         PartyData.save();
+        com.tac5studios.codexvoteparty.data.Shards.close();
         com.tac5studios.codexvoteparty.data.History.close();
         server = null;
     }
@@ -70,5 +72,6 @@ public final class CodexVoteParty {
         com.tac5studios.codexvoteparty.party.VaultFx.tick(server);
         if (server.getTickCount() % 20 == 0) TopVoters.tick(server);
         if (server.getTickCount() % 1200 == 0) PartyData.saveIfDirty();
+        if (server.getTickCount() % 100 == 0) com.tac5studios.codexvoteparty.data.Shards.saveIfDirty();
     }
 }

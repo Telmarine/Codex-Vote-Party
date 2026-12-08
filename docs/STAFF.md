@@ -108,7 +108,7 @@ Sets a central hub, for a party area that's shared by several styles. With a hub
 
 ### `/voteparty setspot knockout`
 
-Sets the knockout spot for the Boss. A fireball that would take a player's last heart sends them here with half a heart instead. They keep every reward they already got (strike rewards included) but are out of the boss loot when it's beaten. While the Boss runs, the spot is a restoration area: players within `restore_radius` blocks get Regeneration at `restore_level` (both in `styles/boss.toml`). Put it somewhere players can watch the fight from, or head home from. With no knockout spot set, knocked out players go back where they came from. `knockout = false` in `styles/boss.toml` turns knockouts off (players stay in at half a heart).
+Sets the knockout spot for the Boss. A fireball that would take a player's last heart sends them here with half a heart instead. They keep every reward they already got (strike rewards included) but are out of the boss loot when it's beaten. While the Boss runs, the spot is a restoration area: players within `restore_radius` blocks get Regeneration at `restore_level` (both in `styles/boss.toml`). Knocked out players can't walk back into the fight: moving more than `hold_radius` blocks from the spot (default 8) puts them back on it, until the fight is over (`hold = false` turns this off). Put it somewhere players can watch the fight from, or head home from. With no knockout spot set, knocked out players go back where they came from. `knockout = false` in `styles/boss.toml` turns knockouts off (players stay in at half a heart).
 
 ### `/voteparty removespot <style>` and `/voteparty removehologram <top|meter>`
 
@@ -136,6 +136,16 @@ Every hit on a Piñata llama or the Boss gives the player a strike reward straig
 - **Item, name and amount:** `[strike_reward]` in `settings.toml`. `item` takes any item id (vanilla or from a mod), `name` is the name shown on it, and `amount` is how many per hit. The default is an amethyst shard named Crystal Shard.
 - **On or off:** `pinata_strike_reward` and `boss_strike_reward` in `features.toml` (restart needed).
 - **Telling them apart:** strike rewards are marked by the mod, so they don't stack with plain items of the same kind. That makes them usable as their own currency.
+
+## Premium currency
+
+With `premium_currency` on in `features.toml`, players keep a balance (Crystal Shards by default; name, color and options under `[currency]` in `settings.toml`).
+
+- Strike rewards stay items by default. With `strikes = true` they go straight into the balance instead.
+- Players check it with `/shards`, and `/shards deposit` turns strike reward items they already have into balance.
+- `/voteparty shards check <player>` shows a balance. `give`, `take` and `set <player> <amount>` change it, offline players included. Every change is written to the history.
+- Reward pools can hand it out with `"type": "shards"`.
+- With Elements: Vault installed it's the currency `codex_vote_party:shards` in economy shops.
 
 ## What everyone sees
 

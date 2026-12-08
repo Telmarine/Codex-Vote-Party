@@ -56,6 +56,10 @@ public final class Settings {
     public String strikeItem, strikeName;
     public int strikeAmount;
 
+    /** Premium currency (premium_currency switch in features.toml). */
+    public String currencyName, currencyNameOne, currencyColor, currencySymbol;
+    public boolean currencyStrikes, currencyDeposit;
+
     public int streakGraceDays, streakRewardEvery;
     public int topSize, prizeSpots;
     public String topHeader;
@@ -151,6 +155,13 @@ public final class Settings {
         s.topHeader = t.getString("top_voters.header", "&6&lTop Voters &7- &e{month}");
 
         s.fireworksShow = t.getString("fireworks.show", "");
+
+        s.currencyName = t.getString("currency.name", "Crystal Shards");
+        s.currencyNameOne = t.getString("currency.name_one", "Crystal Shard");
+        s.currencyColor = t.getString("currency.color", "&d");
+        s.currencySymbol = t.getString("currency.symbol", "");
+        s.currencyStrikes = t.getBool("currency.strikes", false);
+        s.currencyDeposit = t.getBool("currency.deposit", true);
 
         s.listenerHost = t.getString("listener.host", "0.0.0.0");
         s.listenerPort = t.getInt("listener.port", 8192);

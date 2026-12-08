@@ -49,7 +49,10 @@ public final class Features {
         CLAIMS_CHECK("hooks", "claims", true, "Piñata llamas never spawn inside claims (Elements: Claims, Open Parties and Claims, FTB Chunks). Party loot is never blocked by claims."),
         FIREWORKS("hooks", "fireworks", true, "Codex: Fireworks show when a party starts (show name in settings.toml)."),
         COINS("hooks", "coins", true, "Coin rewards through Elements: Vault."),
-        TITLES("hooks", "titles", true, "Title rewards through Codex: Title Scrolls.");
+        TITLES("hooks", "titles", true, "Title rewards through Codex: Title Scrolls."),
+        CURRENCY("currency", "premium_currency", false, "A premium currency kept as a balance for each player (name and options in settings.toml under [currency]).",
+                "Strike rewards can go into it, reward pools can hand it out (type \"shards\"), and players check it with /shards.",
+                "With Elements: Vault installed it is registered as a currency, so economy shops can charge it.");
 
         final String section, key;
         final boolean def;

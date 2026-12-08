@@ -16,6 +16,9 @@ knockback = 1
 # health_per_player: each llama's health for every player at the spot (2 health = 1 heart).
 # With 50 and 3 players there, each llama has 150 health. Never more than 1000.
 health_per_player = 50
+# protection: how much less damage the llamas take from players' hits, like the Protection enchantment.
+# Each level is 4% less damage: 5 = 20%, 10 = 40%, 20 = 80% (the most). 0 = none
+protection = 0
 
 # ---------- Everything else ----------
 # The llamas grow with the players at the pinata spot when it starts.

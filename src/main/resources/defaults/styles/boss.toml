@@ -16,6 +16,18 @@ speed = 1
 knockback = 1
 # health: the boss's total health (2 health = 1 heart)
 health = 1000
+# protection: how much less damage the boss takes from players' hits, like the Protection enchantment.
+# Each level is 4% less damage: 5 = 20%, 10 = 40%, 20 = 80% (the most). 0 = none
+protection = 0
+
+# ---------- More than one boss ----------
+# bosses: how many bosses spawn (each with the health above). Extra bosses stand in a ring around the spot.
+bosses = 1
+# players_per_boss: one boss for every this many players near the fight when it starts (overrides bosses).
+# With 5: 1-5 players = 1 boss, 6-10 = 2, 11+ = 3. 0 = off, use bosses
+players_per_boss = 0
+# max_bosses: never more than this many at once (1 to 10)
+max_bosses = 3
 
 # ---------- Fireball attacks ----------
 # The boss throws ghast fireballs at random players near the fight. They do normal fireball damage
@@ -37,6 +49,10 @@ knockout = true
 # of it get their hearts back fast. restore_level is the Regeneration level (5 = very fast, 1 = slow; 1 to 10).
 restore_radius = 8
 restore_level = 5
+# hold: knocked out players can't go back into the fight. Walking more than hold_radius blocks from the
+# knockout spot puts them back on it. It lets them go when the fight is over. false = they can walk back in.
+hold = true
+hold_radius = 8
 
 # ---------- Defeat ----------
 # pop: when a player beats the boss it swells up like a creeper about to blow, then pops like a party balloon

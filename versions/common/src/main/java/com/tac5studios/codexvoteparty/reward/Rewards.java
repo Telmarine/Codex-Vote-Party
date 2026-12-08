@@ -85,6 +85,8 @@ public final class Rewards {
             String value = switch (type) {
                 case "command" -> str(e, "command", "");
                 case "coins" -> str(e, "amount", "0");
+                // Premium currency; min/max is the amount
+                case "shards" -> "";
                 case "title" -> str(e, "title", "");
                 // An exact copy of an item (added with /voteparty additem), and a loot table from any datapack or mod
                 case "stack" -> str(e, "stack", "");
@@ -173,6 +175,8 @@ public final class Rewards {
                 } catch (NumberFormatException ex) {
                     return null;
                 }
+            case "shards":
+                return new Result(null, "shards:" + amount, 0);
             case "title":
                 return new Result(null, "titlescroll give {player} \"" + e.value().replace("\"", "") + "\" 1", 0);
             case "stack":
@@ -310,6 +314,7 @@ public final class Rewards {
         for (Result r : results) {
             if (r.isItem()) parts.add(r.stack().getCount() + "x " + r.stack().getHoverName().getString());
             else if (r.coins() > 0) parts.add(r.coins() + " coins");
+            else if (r.command() != null && r.command().startsWith("shards:")) parts.add(r.command().substring(7) + " " + Configs.settings().currencyName);
             else if (r.command() != null) parts.add("/" + r.command());
         }
         return String.join(", ", parts);
@@ -328,6 +333,13 @@ public final class Rewards {
         if (command.startsWith("coins:")) {
             try {
                 if (Features.on(Features.Switch.COINS)) Hooks.deposit(uuid, Long.parseLong(command.substring(6)));
+            } catch (NumberFormatException ignored) {
+            }
+            return;
+        }
+        if (command.startsWith("shards:")) {
+            try {
+                if (uuid != null && Features.on(Features.Switch.CURRENCY)) com.tac5studios.codexvoteparty.data.Shards.add(uuid, Long.parseLong(command.substring(7)));
             } catch (NumberFormatException ignored) {
             }
             return;

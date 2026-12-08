@@ -273,6 +273,11 @@ public final class PinataRun implements StyleRun {
         return false;
     }
 
+    /** Damage protection from players, 4% per level (like the Protection enchantment), up to 80%. */
+    public static double protection() {
+        return Math.max(0, Math.min(20, Configs.style(Style.PINATA).getInt("protection", 0))) * 0.04;
+    }
+
     /** How many llama health bars are up right now. */
     public int barCount() {
         return bars.size();

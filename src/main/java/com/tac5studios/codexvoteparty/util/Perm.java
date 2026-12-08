@@ -33,6 +33,9 @@ public final class Perm {
     public static final String CLAIM = node("claim", 0);
     public static final String JOIN = node("join", 0);
     public static final String TOP = node("top", 0);
+    public static final String SHARDS = node("shards", 0);
+    public static final String SHARDS_DEPOSIT = node("shards.deposit", 0);
+    public static final String SHARDS_ADMIN = node("admin.shards", 2);
     public static final String STOP = node("admin.stop", 2);
     public static final String PAUSE = node("admin.pause", 2);
     public static final String QUEUE = node("admin.queue", 2);
@@ -97,8 +100,7 @@ public final class Perm {
 
     public static int bonusRolls(ServerPlayer player) {
         try {
-            Integer v = PermissionAPI.getPermission(player, BONUS_ROLLS);
-            return v == null ? 0 : Math.max(0, v);
+            return Math.max(0, PermissionAPI.getPermission(player, BONUS_ROLLS));
         } catch (RuntimeException ex) {
             return 0;
         }
