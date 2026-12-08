@@ -707,8 +707,28 @@ public final class PartyManager {
 
     // ---------- spots and teleport ----------
 
+    /** The central hub spot name (/voteparty setspot hub). */
+    public static final String HUB_SPOT = "hub";
+
+    /** The central hub, when one is set and use_hub is on. */
+    public static PartyData.Spot hub() {
+        return Configs.settings().useHub ? PartyData.get().spots.get(HUB_SPOT) : null;
+    }
+
+    /**
+     * Where a style runs: its own spot, or the hub when it has none. The Vault always needs its own spot, since
+     * that's where its block is.
+     */
     public static PartyData.Spot spot(Style s) {
-        return PartyData.get().spots.get(s.id());
+        PartyData.Spot own = PartyData.get().spots.get(s.id());
+        if (own != null || s == Style.VAULT) return own;
+        return hub();
+    }
+
+    /** Where Join sends players: the hub when one is set, otherwise the style's own spot. */
+    public static PartyData.Spot arrival(Style s) {
+        PartyData.Spot h = hub();
+        return h != null ? h : spot(s);
     }
 
     /** The style players can teleport to right now (countdown or running), or null. */
@@ -775,7 +795,7 @@ public final class PartyManager {
     }
 
     private static void teleportToSpot(ServerPlayer p, Style s) {
-        PartyData.Spot spot = spot(s);
+        PartyData.Spot spot = arrival(s);
         ServerLevel level = spot == null ? null : V.C.level(com.tac5studios.codexvoteparty.CodexVoteParty.server(), spot.dim);
         if (level == null) {
             Msg.send(p, "teleport_no_spot");

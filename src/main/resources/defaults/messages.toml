@@ -55,6 +55,10 @@ vault_empty = "&cThe party Vault has no rewards set."
 vault_need_key = "&7This Vault opens with a Party Key."
 buff_got = "&dYou got the party buffs!"
 boss_spawn = ""
+# Health bars at the top of the screen during the Piñata and Boss fights
+pinata_bar = "&d&l{color} Piñata"
+boss_bar_creeper = "&d&lParty Creeper"
+boss_bar_cow = "&d&lParty Cow"
 boss_defeated = ""
 boss_timeout = ""
 boss_share = "&7You did &e{percent}% &7of the damage."
@@ -94,6 +98,7 @@ admin_additem_failed = "&cCouldn't write the {pool} pool file. The console has t
 # Staff
 admin_reloaded = "&aVote Party reloaded."
 admin_spot_set = "&aParty spot for {style} set here."
+admin_hub_set = "&aParty hub set here. Join now brings players here for every party."
 admin_hologram_set = "&aThe {which} hologram is placed here."
 admin_meter_set = "&aMeter set to {count}/{goal}."
 admin_started = "&aStarting a {style} party."

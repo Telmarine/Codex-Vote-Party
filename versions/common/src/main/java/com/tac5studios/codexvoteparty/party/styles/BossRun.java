@@ -4,7 +4,9 @@ import com.tac5studios.codexvoteparty.compat.V;
 import com.tac5studios.codexvoteparty.config.Configs;
 import com.tac5studios.codexvoteparty.config.Toml;
 import com.tac5studios.codexvoteparty.data.PartyData;
+import com.tac5studios.codexvoteparty.party.FightBar;
 import com.tac5studios.codexvoteparty.party.PartyManager;
+import com.tac5studios.codexvoteparty.party.PopFx;
 import com.tac5studios.codexvoteparty.party.PartyUtil;
 import com.tac5studios.codexvoteparty.party.Style;
 import com.tac5studios.codexvoteparty.party.StyleRun;
@@ -67,6 +69,12 @@ public final class BossRun implements StyleRun {
     private int thrown;
     private double blastRadius, blastStrength;
     private boolean ended;
+    // Balloon pop when beaten: ticks since the killing hit (-1 = not popping)
+    private int popTick = -1, popFireworks;
+    private double popScale = 1;
+    private boolean popOn = true;
+    private FightBar bar;
+    private String barName = "boss_bar_creeper";
 
     public static BossRun active() {
         return active;
@@ -88,6 +96,8 @@ public final class BossRun implements StyleRun {
         fireballTargets = Math.max(1, t.getInt("fireball_targets", 5));
         fireballPower = Math.max(0, Math.min(4, t.getInt("fireball_power", 1)));
         knockout = t.getBool("knockout", true);
+        popOn = t.getBool("pop", true);
+        popFireworks = Math.max(0, Math.min(10, t.getInt("fireworks", 3)));
         restoreRadius = Math.max(1, t.getInt("restore_radius", 8));
         restoreLevel = Math.max(1, Math.min(10, t.getInt("restore_level", 5)));
         PartyData.Spot spot = PartyManager.spot(Style.BOSS);
@@ -137,6 +147,10 @@ public final class BossRun implements StyleRun {
         }
         PlayerTeam first = sb.getPlayerTeam(teamName(0));
         if (first != null) sb.addPlayerToTeam(boss.getScoreboardName(), first);
+        if (t.getBool("boss_bar", true)) {
+            bar = new FightBar(t.getString("boss_bar_color", "red"), net.minecraft.world.BossEvent.BossBarColor.RED, t.getInt("boss_bar_range", 64));
+            barName = cow ? "boss_bar_cow" : "boss_bar_creeper";
+        }
         Msg.broadcast(server, "boss_spawn");
     }
 
@@ -273,6 +287,22 @@ public final class BossRun implements StyleRun {
             }
             return false;
         }
+        if (popTick >= 0) {
+            popTick++;
+            PopFx.swell(level, boss, popTick, popScale);
+            if (bar != null) bar.update(server, level, home, Msg.text(barName), 0f);
+            if (popTick >= PopFx.POP_TICKS) {
+                Vec3 at = boss.position();
+                PopFx.pop(level, boss);
+                boss.discard();
+                if (popFireworks > 0) PopFx.fireworks(level, at, popFireworks);
+                Msg.broadcast(server, "boss_defeated");
+                reward(server);
+                cleanup(server);
+                return true;
+            }
+            return false;
+        }
         if (boss.isDeadOrDying() || boss.isRemoved()) {
             Msg.broadcast(server, "boss_defeated");
             reward(server);
@@ -284,6 +314,9 @@ public final class BossRun implements StyleRun {
             reward(server);
             stop(server);
             return true;
+        }
+        if (bar != null && ticks % 5 == 0) {
+            bar.update(server, level, home, Msg.text(barName), boss.getHealth() / Math.max(1f, boss.getMaxHealth()));
         }
         if (boss instanceof Creeper creeper) creeper.setSwellDir(-1);
         if (ticks % colorEvery == 0) {
@@ -368,7 +401,28 @@ public final class BossRun implements StyleRun {
         }
     }
 
+    /**
+     * A player landed the killing hit: instead of falling over, the boss swells up like a creeper about to blow and
+     * pops like a party balloon. False when pop is off in boss.toml (it just dies).
+     */
+    public boolean startPop() {
+        if (!popOn || boss == null || level == null) return false;
+        if (popTick >= 0) return true;
+        popTick = 0;
+        popScale = PopFx.start(level, boss);
+        for (LargeFireball f : fireballs) if (!f.isRemoved()) f.discard();
+        fireballs.clear();
+        return true;
+    }
+
+    /** True while this fight's health bar is showing to the player. */
+    public boolean barShows(ServerPlayer p) {
+        return bar != null && bar.shows(p);
+    }
+
     private void cleanup(MinecraftServer server) {
+        if (bar != null) bar.remove();
+        bar = null;
         // The Piñata uses the same glow teams; leave them while it's still running
         if (PinataRun.active() == null) clearTeams(server);
         active = null;

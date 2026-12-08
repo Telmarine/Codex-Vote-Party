@@ -22,6 +22,7 @@ public final class Settings {
     public List<Integer> announceAt;
 
     public int warmupSeconds;
+    public boolean useHub;
     /** Longest a running party may last before it's ended for safety, in minutes (0 = no limit). */
     public int maxPartyMinutes;
     /** The meter bar and vote count only show once the party is this many votes away (0 = always). */
@@ -101,6 +102,7 @@ public final class Settings {
         }
 
         s.warmupSeconds = Math.max(0, t.getInt("teleport.warmup_seconds", 3));
+        s.useHub = t.getBool("teleport.use_hub", true);
         s.cancelOnMove = t.getBool("teleport.cancel_on_move", true);
         s.cancelOnDamage = t.getBool("teleport.cancel_on_damage", true);
 

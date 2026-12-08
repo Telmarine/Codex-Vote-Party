@@ -23,6 +23,9 @@ health_per_player = 50
 # Each wears a different carpet color.
 llama_count = 5
 players_per_llama = 5
+# pop: when a player breaks a llama it swells up like a creeper about to blow, then pops like a party balloon
+# with confetti. false = it just falls over.
+pop = true
 # Rainbow glow and colored sparkles, like the Boss
 rainbow_glow = true
 # Ticks between glow color changes
@@ -35,3 +38,9 @@ burst_rolls = 3
 radius = 12
 # Seconds before the llamas wander off
 time_limit = 300
+# Health bar at the top of the screen for players near the fight
+boss_bar = true
+# Bar color: pink, blue, red, green, yellow, purple or white
+boss_bar_color = "pink"
+# Blocks from the spot a player can be and still see the bar
+boss_bar_range = 64

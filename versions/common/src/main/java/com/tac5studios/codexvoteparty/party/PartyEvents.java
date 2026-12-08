@@ -77,6 +77,11 @@ public final class PartyEvents {
     public static void onIncoming(LivingIncomingDamageEvent e) {
         Entity target = e.getEntity();
         Entity attacker = e.getSource().getEntity();
+        if (attacker != null && target.getTags().contains(PopFx.TAG)) {
+            // Already popping: no more hits land (/kill still works)
+            e.setCanceled(true);
+            return;
+        }
         if (target.getTags().contains(PinataRun.TAG) || target.getTags().contains(BossRun.TAG)) {
             // Only players can hurt the party mobs (/kill and the void still work)
             if (!(attacker instanceof ServerPlayer) && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) e.setCanceled(true);
@@ -135,9 +140,18 @@ public final class PartyEvents {
     @SubscribeEvent
     @SuppressWarnings("resource")
     public static void onDeath(LivingDeathEvent e) {
+        // Beaten by a player: pop like a party balloon instead of falling over (staff /kill still just kills)
+        boolean byPlayer = e.getSource().getEntity() instanceof ServerPlayer;
         if (e.getEntity() instanceof Llama l && l.getTags().contains(PinataRun.TAG)) {
             PinataRun run = PinataRun.active();
+            if (run != null && byPlayer && run.startPop(l)) {
+                e.setCanceled(true);
+                return;
+            }
             if (run != null && com.tac5studios.codexvoteparty.CodexVoteParty.server() != null) run.onBreak(l, com.tac5studios.codexvoteparty.CodexVoteParty.server());
+        } else if (e.getEntity().getTags().contains(BossRun.TAG)) {
+            BossRun run = BossRun.active();
+            if (run != null && byPlayer && run.isBoss(e.getEntity()) && run.startPop()) e.setCanceled(true);
         }
     }
 

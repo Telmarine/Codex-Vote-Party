@@ -5,9 +5,11 @@ import com.tac5studios.codexvoteparty.config.Configs;
 import com.tac5studios.codexvoteparty.config.Toml;
 import com.tac5studios.codexvoteparty.data.PartyData;
 import com.tac5studios.codexvoteparty.hooks.Hooks;
+import com.tac5studios.codexvoteparty.party.FightBar;
 import com.tac5studios.codexvoteparty.party.OwnedItems;
 import com.tac5studios.codexvoteparty.party.PartyManager;
 import com.tac5studios.codexvoteparty.party.PartyUtil;
+import com.tac5studios.codexvoteparty.party.PopFx;
 import com.tac5studios.codexvoteparty.party.Style;
 import com.tac5studios.codexvoteparty.party.StyleRun;
 import com.tac5studios.codexvoteparty.reward.Rewards;
@@ -56,6 +58,14 @@ public final class PinataRun implements StyleRun {
     private ServerLevel level;
     private int ticks, timeLimit, dropEvery, burstRolls, colorEvery, colorIndex;
     private boolean glow;
+    /** One health bar per llama, named after its carpet color. */
+    private final Map<UUID, FightBar> bars = new HashMap<>();
+    private final Map<UUID, String> barNames = new HashMap<>();
+    private net.minecraft.world.phys.Vec3 center;
+    // Llamas popping like party balloons: ticks since the killing hit, and the size they started at
+    private final Map<UUID, Integer> popTicks = new HashMap<>();
+    private final Map<UUID, Double> popScales = new HashMap<>();
+    private boolean popOn = true;
 
     public static PinataRun active() {
         return active;
@@ -74,6 +84,7 @@ public final class PinataRun implements StyleRun {
         // How far a hit pushes it (1 = normal, 0 = not at all)
         double knockback = Math.max(0, Math.min(1, t.getDouble("knockback", 1)));
         glow = t.getBool("rainbow_glow", true);
+        popOn = t.getBool("pop", true);
         colorEvery = Math.max(1, t.getInt("color_every_ticks", 8));
         if (glow) BossRun.ensureTeams(server);
         int radius = Math.max(3, t.getInt("radius", 12));
@@ -87,7 +98,10 @@ public final class PinataRun implements StyleRun {
         BlockPos home = PartyUtil.spotBlock(spot);
         // Llamas and health grow with the players at the party: one llama per players_per_llama (up to llama_count),
         // health_per_player for each player, up to a hard cap of 1000
-        int players = Math.max(1, PartyUtil.near(level, PartyUtil.spotPos(spot), radius + 16).size());
+        java.util.Set<ServerPlayer> there = new java.util.HashSet<>(PartyUtil.near(level, PartyUtil.spotPos(spot), radius + 16));
+        PartyData.Spot hub = PartyManager.hub();
+        if (hub != null && PartyUtil.spotLevel(server, hub) == level) there.addAll(PartyUtil.near(level, PartyUtil.spotPos(hub), radius + 16));
+        int players = Math.max(1, there.size());
         int count = Math.max(1, Math.min(maxLlamas, (players + playersPerLlama - 1) / playersPerLlama));
         double health = Math.min(1000, healthPerPlayer * players);
         com.tac5studios.codexvoteparty.data.History.log("pinata: " + players + " player(s) at the spot, " + count + " llama(s), " + (int) health + " health each");
@@ -120,8 +134,16 @@ public final class PinataRun implements StyleRun {
             l.goalSelector.removeAllGoals(g -> g instanceof RangedAttackGoal);
             if (glow) l.setGlowingTag(true);
             llamas.add(l);
+            // Bar name from the carpet: "Red Carpet" -> "Red"
+            barNames.put(l.getUUID(), colors.get(i).getHoverName().getString().replaceAll("(?i)\\s*carpet$", ""));
             level.addFreshEntity(l);
             if (glow) BossRun.paint(server, l, i * 2);
+        }
+        center = PartyUtil.spotPos(spot);
+        if (t.getBool("boss_bar", true)) {
+            String color = t.getString("boss_bar_color", "pink");
+            int range = t.getInt("boss_bar_range", 64);
+            for (Llama l : llamas) bars.put(l.getUUID(), new FightBar(color, net.minecraft.world.BossEvent.BossBarColor.PINK, range));
         }
         Msg.broadcast(server, "pinata_spawn");
     }
@@ -148,6 +170,18 @@ public final class PinataRun implements StyleRun {
             dropFor(llama, p, 1);
         }
         m.put(p.getUUID(), total);
+    }
+
+    /**
+     * A player landed the killing hit: the llama swells up like a creeper about to blow, then pops like a party
+     * balloon and gives its final burst. False when pop is off in pinata.toml (it just breaks).
+     */
+    public boolean startPop(Llama l) {
+        if (!popOn || level == null || !llamas.contains(l)) return false;
+        if (popTicks.containsKey(l.getUUID())) return true;
+        popScales.put(l.getUUID(), PopFx.start(level, l));
+        popTicks.put(l.getUUID(), 0);
+        return true;
     }
 
     /** A Piñata broke: every player who hit it gets a final burst. */
@@ -177,9 +211,41 @@ public final class PinataRun implements StyleRun {
     public boolean tick(MinecraftServer server) {
         if (level == null) return true;
         ticks++;
+        if (!popTicks.isEmpty()) {
+            for (Llama l : new ArrayList<>(llamas)) {
+                Integer pt = popTicks.get(l.getUUID());
+                if (pt == null || l.isRemoved()) continue;
+                pt++;
+                PopFx.swell(level, l, pt, popScales.getOrDefault(l.getUUID(), 1.0));
+                if (pt >= PopFx.POP_TICKS) {
+                    popTicks.remove(l.getUUID());
+                    onBreak(l, server);
+                    PopFx.pop(level, l);
+                    l.discard();
+                } else {
+                    popTicks.put(l.getUUID(), pt);
+                }
+            }
+        }
         // Gone for good when broken or removed; a llama in an unloaded chunk still counts
         llamas.removeIf(l -> l.isDeadOrDying() || (l.isRemoved() && l.getRemovalReason() != null && l.getRemovalReason().shouldDestroy()));
+        if (!bars.isEmpty() && ticks % 5 == 0) {
+            java.util.Set<UUID> alive = new java.util.HashSet<>();
+            for (Llama l : llamas) {
+                alive.add(l.getUUID());
+                FightBar b = bars.get(l.getUUID());
+                if (b != null) b.update(server, level, center, Msg.text("pinata_bar", "color", barNames.getOrDefault(l.getUUID(), "")),
+                        l.getHealth() / Math.max(1f, l.getMaxHealth()));
+            }
+            // A broken llama's bar goes away
+            bars.entrySet().removeIf(e -> {
+                if (alive.contains(e.getKey())) return false;
+                e.getValue().remove();
+                return true;
+            });
+        }
         if (llamas.isEmpty()) {
+            removeBar();
             Msg.broadcast(server, "pinata_done");
             active = null;
             if (BossRun.active() == null) BossRun.clearTeams(server);
@@ -203,8 +269,25 @@ public final class PinataRun implements StyleRun {
         return false;
     }
 
+    /** True while this fight's health bar is showing to the player. */
+    public boolean barShows(ServerPlayer p) {
+        for (FightBar b : bars.values()) if (b.shows(p)) return true;
+        return false;
+    }
+
+    /** How many llama health bars are up right now. */
+    public int barCount() {
+        return bars.size();
+    }
+
+    private void removeBar() {
+        for (FightBar b : bars.values()) b.remove();
+        bars.clear();
+    }
+
     @Override
     public void stop(MinecraftServer server) {
+        removeBar();
         for (Llama l : llamas) if (!l.isRemoved()) l.discard();
         llamas.clear();
         active = null;

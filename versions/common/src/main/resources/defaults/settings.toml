@@ -37,6 +37,11 @@ hold_bar_color = "yellow"
 warmup_seconds = 3
 cancel_on_move = true
 cancel_on_damage = true
+# Central hub, for when one party area is shared by several styles. Set it with /voteparty setspot hub.
+# With a hub set, Join sends players to the hub for every party. Each style still runs at its own spot,
+# and a style with no spot of its own (Piñata, Boss) runs at the hub. The Vault always needs its own spot.
+# false = ignore the hub and use each style's own spot.
+use_hub = true
 
 [pick]
 # How the style is picked: fixed, random, rotation, player_vote

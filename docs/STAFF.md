@@ -102,13 +102,17 @@ The history lists every party start (with how it was picked and how many players
 
 The full file is `world/data/codex_vote_party/history.log`, and it rolls over to `history.log.1` at 5 MB.
 
+### `/voteparty setspot hub`
+
+Sets a central hub, for a party area that's shared by several styles. With a hub set, Join sends players to the hub for every party instead of each style's own spot. Each style still runs at its own spot: llamas spawn at the Piñata spot, the Boss at the Boss spot and the Vault block stays where it is. A Piñata or Boss with no spot of its own runs at the hub, so one hub can cover both. The Vault always needs its own spot, since that's where its block is. The Piñata counts players near its spot and near the hub when it sizes the llamas. `use_hub = false` in `settings.toml` ignores the hub without removing it, and `/voteparty removespot hub` removes it.
+
 ### `/voteparty setspot knockout`
 
 Sets the knockout spot for the Boss. A fireball that would take a player's last heart sends them here with half a heart instead. They keep every reward they already got (strike rewards included) but are out of the boss loot when it's beaten. While the Boss runs, the spot is a restoration area: players within `restore_radius` blocks get Regeneration at `restore_level` (both in `styles/boss.toml`). Put it somewhere players can watch the fight from, or head home from. With no knockout spot set, knocked out players go back where they came from. `knockout = false` in `styles/boss.toml` turns knockouts off (players stay in at half a heart).
 
 ### `/voteparty removespot <style>` and `/voteparty removehologram <top|meter>`
 
-- **`removespot`:** deletes a party spot. For Vault, it also removes the Vault block and its hologram. Until a new spot is set, that style is never picked.
+- **`removespot`:** deletes a party spot (a style, `hub` or `knockout`). For Vault, it also removes the Vault block and its hologram. Until a new spot is set, that style is never picked, unless a hub is set and the style can run there.
 - **`removehologram`:** deletes the top voters or meter hologram.
 
 ## The party Vault

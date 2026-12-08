@@ -75,7 +75,7 @@ public final class VoteCommands {
                 .then(Commands.literal("setspot").requires(s -> Perm.has(s, Perm.SETSPOT))
                         .then(Commands.argument("style", StringArgumentType.word()).suggests((c, b) -> SharedSuggestionProvider.suggest(
                                         java.util.stream.Stream.concat(Style.enabledStyles().stream().filter(st -> st.needsSpot).map(Style::id),
-                                                java.util.stream.Stream.of(BossRun.KNOCKOUT_SPOT)), b))
+                                                java.util.stream.Stream.of(BossRun.KNOCKOUT_SPOT, PartyManager.HUB_SPOT)), b))
                                 .executes(c -> setSpot(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "style")))))
                 .then(Commands.literal("sethologram").requires(s -> Perm.has(s, Perm.SETHOLOGRAM))
                         .then(Commands.literal(TopVoters.TOP).executes(c -> setHologram(c.getSource().getPlayerOrException(), TopVoters.TOP)))
@@ -268,6 +268,12 @@ public final class VoteCommands {
             Msg.send(src, had ? "admin_spot_removed" : "admin_no_spot_set", "style", "Knockout");
             return had ? 1 : 0;
         }
+        if (styleId.equalsIgnoreCase(PartyManager.HUB_SPOT)) {
+            boolean had = PartyData.get().spots.remove(PartyManager.HUB_SPOT) != null;
+            PartyData.dirty();
+            Msg.send(src, had ? "admin_spot_removed" : "admin_no_spot_set", "style", "Hub");
+            return had ? 1 : 0;
+        }
         Style s = Style.byId(styleId);
         PartyData d = PartyData.get();
         PartyData.Spot old = s == null ? null : d.spots.get(s.id());
@@ -441,6 +447,13 @@ public final class VoteCommands {
             PartyData.get().spots.put(BossRun.KNOCKOUT_SPOT, new PartyData.Spot(V.C.dimensionId(V.C.level(p)), p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
             PartyData.dirty();
             Msg.send(p, "admin_spot_set", "style", "Knockout");
+            return 1;
+        }
+        if (styleId.equalsIgnoreCase(PartyManager.HUB_SPOT)) {
+            // Central hub: where Join sends players for every style, and the spot for styles with none of their own
+            PartyData.get().spots.put(PartyManager.HUB_SPOT, new PartyData.Spot(V.C.dimensionId(V.C.level(p)), p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
+            PartyData.dirty();
+            Msg.send(p, "admin_hub_set");
             return 1;
         }
         Style s = Style.byId(styleId);

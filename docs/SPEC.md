@@ -30,6 +30,7 @@ Votes fill a server-wide meter. When the meter is full, a vote party runs for ev
 - Each style has its own countdown in its style file. 60 seconds when a style file doesn't set one.
 - A party runs with as few as one player online. The Boss needs `min_players` online (default 3, `styles/boss.toml`) before it's picked on its own; staff can still start it by hand.
 - Party spots: `/voteparty setspot <style>` sets a spot per style (Piñata, Vault, Boss). Drop has no spot: items rain around each player wherever they are. Setting the Vault spot places the Vault block. `/voteparty setspot knockout` sets the Boss knockout and restoration spot.
+- Central hub: `/voteparty setspot hub`. With a hub set (and `use_hub = true` in `settings.toml`, the default), Join sends players to the hub for every party. Styles still run at their own spots; the Piñata and Boss run at the hub when they have no spot of their own. The Vault always needs its own spot (its block). The Piñata counts players near its spot and near the hub.
 - During the countdown players get a clickable Join message, or use `/voteparty join`.
 - `warmup_seconds` before the teleport. 0 sends players right away. Cancel on move/damage is its own setting.
 - When the party ends players stay where they are. With `return_after = true` in the style's file (`pinata.toml`, `vault.toml`, `boss.toml`; off by default) players who used Join are sent back to where they were. Styles with no teleport (Gift, Drop, Buff, Raffle) have no such setting.
@@ -58,6 +59,8 @@ Each style has its own switch, countdown, settings and reward pool.
 - They wander around the area. They don't spit, attack or leave the area, and only players can hurt them.
 - Health per llama: 50 per player at the spot (`health_per_player`), hard cap 1000.
 - Loot drops as they take damage, with a final burst when one breaks. Each player only sees and picks up their own loot.
+- A llama broken by a player swells up and throbs like a creeper about to blow, then pops like a party balloon with confetti, and the final burst drops. `pop` in `styles/pinata.toml`.
+- Each llama has its own health bar at the top of the screen, named after its carpet color ("Red Piñata"), for players within `boss_bar_range` blocks of the spot. `boss_bar`, `boss_bar_color` and `boss_bar_range` in `styles/pinata.toml`.
 
 ### Vault
 - One vanilla Vault block at the party spot.
@@ -76,6 +79,8 @@ Each style has its own switch, countdown, settings and reward pool.
 - 8 blocks tall by default. Size, speed, knockback and health are at the top of `styles/boss.toml`; the Piñata has the same four at the top of `styles/pinata.toml`.
 - Its blasts only knock players back (no damage). Every `fireball_every` seconds (default 3) it throws ghast fireballs at up to `fireball_targets` random players (default 5): normal fireball damage, no block damage or fires. Nobody near the fight can die: a fireball that would take a player's last heart knocks them out to the knockout spot (half a heart, regeneration there while the fight runs, out of the boss loot, keeps earned rewards).
 - Loot is shared out by damage dealt, with a base reward for everyone who hit it.
+- Beaten by a player: instead of falling over it swells up (the creeper fuse animation, a cow grows and throbs) and pops like a party balloon with confetti, sparks and a bang, then `fireworks` rockets go off (Codex: Fireworks rocket presets when installed, plain rockets otherwise). `pop` and `fireworks` in `styles/boss.toml`. `/kill` still just removes it.
+- A health bar at the top of the screen for players within `boss_bar_range` blocks of the spot. `boss_bar`, `boss_bar_color` and `boss_bar_range` in `styles/boss.toml`.
 - Time limit. If time runs out the boss despawns and players still get rewards for the damage they did.
 - Per-pixel color effect is on hold (needs a client side). Revisit only if someone asks on Discord or GitHub.
 
@@ -161,7 +166,7 @@ Permission nodes use the mod id as their prefix (NeoForge requires it).
 | `/voteparty queue [clear [reason]]` | `codex_vote_party.admin.queue` | op 2 |
 | `/voteparty add <amount>` | `codex_vote_party.admin.add` | op 2 |
 | `/voteparty set <amount>` | `codex_vote_party.admin.set` | op 2 |
-| `/voteparty setspot <style>` / `removespot <style>` | `codex_vote_party.admin.setspot` | op 2 |
+| `/voteparty setspot <style\|hub\|knockout>` / `removespot <style\|hub\|knockout>` | `codex_vote_party.admin.setspot` | op 2 |
 | `/voteparty sethologram <top\|meter>` / `removehologram <top\|meter>` | `codex_vote_party.admin.sethologram` | op 2 |
 | `/voteparty fakevote <player> [site]` | `codex_vote_party.admin.fakevote` | op 2 |
 | `/voteparty setup [pool]` | `codex_vote_party.admin.setup` | op 3 |
